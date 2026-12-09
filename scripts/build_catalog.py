@@ -1,13 +1,24 @@
 #!/usr/bin/env python3
 """
-TEX.54K.DEV Texture Catalog Builder
------------------------------------
-raw_textures/ 内の高解像度テクスチャ画像から以下を自動生成します:
-1. 1024x1024 正方形シームレス Albedo PNG (assets/textures/)
-2. 軽量 WebP サムネイル 512x512 (assets/thumbs/)
-3. PBR Normal Map PNG & Roughness Map PNG (assets/maps/)
-4. スタジオ照明・法線マッピング済み 3Dスフィア透過WebP 512x512 (assets/spheres/)
-5. カラーパレット抽出 & ファイルサイズ計測 -> data/textures.json 更新
+TEX.54K.DEV — HQ PBR Texture Catalog Builder
+--------------------------------------------
+raw_textures/ 内の素材から高精度な PBR マップ一式と 3D スフィアを自動構築します。
+
+【単体投入（クイック生成）】
+  raw_textures/<id>.png (または .jpg / .webp) のみ配置
+  → 自動で Albedo / Displacement(Height) / Normal(OpenGL) / Roughness / AO / 3Dスフィアを生成
+
+【HQ マルチパス投入（Nano Banana 4 の 2パス生成対応・推奨）】
+  Albedo に加えて以下のマップを同名プレフィックスで並べて配置すると自動認識して優先使用します:
+  - raw_textures/<id>_height.png        (または _displacement.png) -> Displacement + 厳密な Normal & HBAO AO を算出
+  - raw_textures/<id>_roughness.png     -> そのまま正規化して Roughness Map に採用
+  - raw_textures/<id>_metallic.png      -> 存在する場合 Metallic Map として同梱＆3Dスフィアに金属反射適用
+  - raw_textures/<id>_normal.png        -> 明示指定時のみ優先採用
+  - raw_textures/<id>_ao.png            -> 明示指定時のみ優先採用
+
+使い方:
+  python3 scripts/build_catalog.py                  # 元解像度に応じて 1K/2K/4K 自動判定
+  python3 scripts/build_catalog.py --size 2048      # 2K 固定で出力
 """
 
 from __future__ import annotations
@@ -30,6 +41,29 @@ SPHERE_DIR = ROOT / "assets" / "spheres"
 META_FILE = ROOT / "data" / "catalog_meta.json"
 OUT_JSON = ROOT / "data" / "textures.json"
 
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+AUX_SUFFIXES = ("_height", "_displacement", "_roughness", "_metallic", "_normal", "_ao")
+
+
+def find_aux_map(tex_id: str, suffixes: tuple[str, ...]) -> Path | None:
+    for suf in suffixes:
+        for ext in (".png", ".webp", ".jpg", ".jpeg"):
+            cand = RAW_DIR / f"{tex_id}{suf}{ext}"
+            if cand.exists():
+                return cand
+    return None
+
+
+def pick_output_size(img: Image.Image, requested: str) -> int:
+    if requested != "auto":
+        return int(requested)
+    side = min(img.size)
+    if side >= 3200:
+        return 4096
+    if side >= 1800:
+        return 2048
+    return 1024
+
 
 def center_square_resize(img: Image.Image, size: int) -> Image.Image:
     w, h = img.size
@@ -37,10 +71,23 @@ def center_square_resize(img: Image.Image, size: int) -> Image.Image:
     left = (w - side) // 2
     top = (h - side) // 2
     cropped = img.crop((left, top, left + side, top + side))
+    if cropped.size == (size, size):
+        return cropped
     return cropped.resize((size, size), Image.Resampling.LANCZOS)
 
 
-def equalize_illumination(arr: np.ndarray, strength: float = 0.65) -> np.ndarray:
+def wrap_gaussian_blur(arr2d: np.ndarray, radius: float) -> np.ndarray:
+    """タイル境界をまたいでシームレスにガウシアンぼかしを適用する。"""
+    if radius <= 0.1:
+        return arr2d.copy()
+    pad = min(arr2d.shape[0] // 2, max(4, int(math.ceil(radius * 3.0))))
+    padded = np.pad(arr2d, ((pad, pad), (pad, pad)), mode="wrap")
+    img = Image.fromarray(np.clip(padded * 255.0, 0, 255).astype(np.uint8), mode="L")
+    blurred = np.asarray(img.filter(ImageFilter.GaussianBlur(radius=radius)), dtype=np.float32) / 255.0
+    return blurred[pad : pad + arr2d.shape[0], pad : pad + arr2d.shape[1]]
+
+
+def equalize_illumination(arr: np.ndarray, strength: float = 0.60) -> np.ndarray:
     img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
     blur_radius = max(16, arr.shape[0] // 10)
     low = np.asarray(img.filter(ImageFilter.GaussianBlur(radius=blur_radius)), dtype=np.float32)
@@ -142,57 +189,115 @@ def make_seamless(arr: np.ndarray, mode: str = "auto") -> np.ndarray:
     return _seam_blend_axis(step1, axis=0, overlap_ratio=0.18, feather=20)
 
 
-def generate_normal_map(albedo_arr: np.ndarray, strength: float = 2.4) -> Image.Image:
-    lum = (
-        0.299 * albedo_arr[:, :, 0]
-        + 0.587 * albedo_arr[:, :, 1]
-        + 0.114 * albedo_arr[:, :, 2]
-    ) / 255.0
+def estimate_height_from_albedo(albedo_arr: np.ndarray, flat_color_suppress: float = 0.0) -> np.ndarray:
+    """
+    単体Albedoからのマルチスケール高さ推定（0.0〜1.0）。
+    単純輝度と比べ、高周波レリーフと中周波の凹凸をバランスよく抽出し、
+    色柄による誤凹み（テラゾー・大理石等）を flat_color_suppress で抑えられる。
+    """
+    rgb = albedo_arr / 255.0
+    lum = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
 
-    lum_img = Image.fromarray((lum * 255).astype(np.uint8))
-    blur_mid = np.asarray(lum_img.filter(ImageFilter.GaussianBlur(radius=2.0)), dtype=np.float32) / 255.0
-    height = lum * 0.65 + blur_mid * 0.35
+    # Remove very-low-frequency brightness drift for clean displacement centering
+    low = wrap_gaussian_blur(lum, radius=max(12.0, lum.shape[0] / 28.0))
+    mid = wrap_gaussian_blur(lum, radius=max(3.0, lum.shape[0] / 256.0))
+    fine = lum - mid
+    macro = lum - low
 
-    tl = np.roll(np.roll(height, 1, axis=0), 1, axis=1)
-    tc = np.roll(height, 1, axis=0)
-    tr = np.roll(np.roll(height, 1, axis=0), -1, axis=1)
-    ml = np.roll(height, 1, axis=1)
-    mr = np.roll(height, -1, axis=1)
-    bl = np.roll(np.roll(height, -1, axis=0), 1, axis=1)
-    bc = np.roll(height, -1, axis=0)
-    br = np.roll(np.roll(height, -1, axis=0), -1, axis=1)
+    # Optional suppression of colored flat blotches (high chroma areas flattened slightly)
+    if flat_color_suppress > 0.0:
+        cmax = np.max(rgb, axis=2)
+        cmin = np.min(rgb, axis=2)
+        chroma = cmax - cmin
+        flatten = np.clip(1.0 - chroma * flat_color_suppress * 2.2, 0.25, 1.0)
+        macro = macro * flatten
 
-    dx = (tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl)
-    dy = (bl + 2.0 * bc + br) - (tl + 2.0 * tc + tr)
+    h = 0.5 + macro * 0.85 + fine * 0.65
+    # Robust percentile normalization to utilize dynamic range cleanly without clipping spikes
+    lo, hi = np.percentile(h, [1.0, 99.0])
+    if hi - lo > 1e-4:
+        h = (h - lo) / (hi - lo)
+    return np.clip(h, 0.0, 1.0).astype(np.float32)
 
-    nx = -dx * strength
-    ny = -dy * strength
+
+def generate_normal_from_height(height: np.ndarray, strength: float = 2.4) -> Image.Image:
+    """
+    ラップ境界対応・マルチスケール Scharr 勾配による OpenGL タンジェントスペース法線マップ。
+    専用 Height マップ入力時は色柄の影響を一切受けず、数学的に厳密な法線を出力する。
+    """
+    h_fine = height
+    h_mid = wrap_gaussian_blur(height, radius=1.6)
+    h_broad = wrap_gaussian_blur(height, radius=4.5)
+
+    def scharr(field: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        tl = np.roll(np.roll(field, 1, axis=0), 1, axis=1)
+        tc = np.roll(field, 1, axis=0)
+        tr = np.roll(np.roll(field, 1, axis=0), -1, axis=1)
+        ml = np.roll(field, 1, axis=1)
+        mr = np.roll(field, -1, axis=1)
+        bl = np.roll(np.roll(field, -1, axis=0), 1, axis=1)
+        bc = np.roll(field, -1, axis=0)
+        br = np.roll(np.roll(field, -1, axis=0), -1, axis=1)
+        # Scharr weights (3, 10, 3) normalized by 32 -> superior rotational isotropy vs Sobel
+        gx = ((3.0 * tr + 10.0 * mr + 3.0 * br) - (3.0 * tl + 10.0 * ml + 3.0 * bl)) / 16.0
+        gy = ((3.0 * bl + 10.0 * bc + 3.0 * br) - (3.0 * tl + 10.0 * tc + 3.0 * tr)) / 16.0
+        return gx, gy
+
+    dx1, dy1 = scharr(h_fine)
+    dx2, dy2 = scharr(h_mid)
+    dx3, dy3 = scharr(h_broad)
+
+    dx = dx1 * 0.50 + dx2 * 0.35 + dx3 * 0.15
+    dy = dy1 * 0.50 + dy2 * 0.35 + dy3 * 0.15
+
+    # OpenGL convention: +X right, +Y up (invert image-space +y down), +Z out
+    nx = -dx * strength * 2.2
+    ny = dy * strength * 2.2
     nz = np.ones_like(height)
 
-    norm = np.sqrt(nx * nx + ny * ny + nz * nz) + 1e-6
-    nx /= norm
-    ny /= norm
-    nz /= norm
+    inv_len = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-8)
+    nx *= inv_len
+    ny *= inv_len
+    nz *= inv_len
 
-    rgb = np.stack([(nx * 0.5 + 0.5) * 255, (ny * 0.5 + 0.5) * 255, (nz * 0.5 + 0.5) * 255], axis=-1)
+    rgb = np.stack([(nx * 0.5 + 0.5) * 255.0, (ny * 0.5 + 0.5) * 255.0, (nz * 0.5 + 0.5) * 255.0], axis=-1)
     return Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), mode="RGB")
 
 
+def generate_ao_from_height(height: np.ndarray, strength: float = 1.15) -> Image.Image:
+    """
+    Height マップからマルチ半径キャビティ遮蔽（擬似 HBAO）を算出する。
+    溝・凹み・目地が周囲より低い箇所のみ自然に暗くなり、色柄のにじみが一切出ない。
+    """
+    r_small = wrap_gaussian_blur(height, radius=max(2.0, height.shape[0] / 256.0))
+    r_med = wrap_gaussian_blur(height, radius=max(6.0, height.shape[0] / 96.0))
+    r_large = wrap_gaussian_blur(height, radius=max(16.0, height.shape[0] / 36.0))
+
+    occ_small = np.clip(r_small - height, 0.0, 1.0)
+    occ_med = np.clip(r_med - height, 0.0, 1.0)
+    occ_large = np.clip(r_large - height, 0.0, 1.0)
+
+    occlusion = (occ_small * 1.8 + occ_med * 1.4 + occ_large * 0.9) * strength
+    ao = np.clip(1.0 - occlusion, 0.18, 1.0)
+    return Image.fromarray((ao * 255.0).astype(np.uint8), mode="L")
+
+
 def generate_roughness_map(
-    albedo_arr: np.ndarray, base_roughness: float = 0.62, contrast: float = 0.35
+    albedo_arr: np.ndarray,
+    height: np.ndarray,
+    base_roughness: float = 0.62,
+    contrast: float = 0.30,
 ) -> Image.Image:
-    lum = (
-        0.299 * albedo_arr[:, :, 0]
-        + 0.587 * albedo_arr[:, :, 1]
-        + 0.114 * albedo_arr[:, :, 2]
-    ) / 255.0
-    centered = (0.5 - lum) * contrast
-    rough = np.clip(base_roughness + centered, 0.12, 0.96)
-    return Image.fromarray((rough * 255).astype(np.uint8), mode="L")
+    """高さの窪み（埃・目地ほど粗い）と局所表面粗さを組み合わせた PBR Roughness 推定。"""
+    lum = (0.299 * albedo_arr[:, :, 0] + 0.587 * albedo_arr[:, :, 1] + 0.114 * albedo_arr[:, :, 2]) / 255.0
+    local_var = np.abs(height - wrap_gaussian_blur(height, radius=2.5))
+    crevice_boost = np.clip(0.55 - height, 0.0, 0.55) * 0.42
+    rough = base_roughness + (0.5 - lum) * (contrast * 0.45) + crevice_boost + local_var * 0.35
+    rough = np.clip(rough, 0.08, 0.97)
+    return Image.fromarray((rough * 255.0).astype(np.uint8), mode="L")
 
 
 def _bilinear_sample(tex: np.ndarray, u: np.ndarray, v: np.ndarray) -> np.ndarray:
-    """Wrap-mode bilinear sampling on an HxWxC float32 texture."""
     h, w = tex.shape[:2]
     fx = (u % 1.0) * w
     fy = (v % 1.0) * h
@@ -211,48 +316,46 @@ def render_pbr_sphere(
     albedo_img: Image.Image,
     normal_img: Image.Image,
     rough_img: Image.Image,
-    out_size: int = 512,
-    repeat: float = 1.6,
+    ao_img: Image.Image,
+    metallic_img: Image.Image | None = None,
+    out_size: int = 440,
+    repeat: float = 1.55,
     normal_boost: float = 1.35,
 ) -> Image.Image:
-    """
-    2xスーパーサンプリングによるスタジオ品質の透過3Dマテリアルスフィアを生成する。
-    ライト背景のカード上に置いたときに立体感・光沢・ソフトシャドウが美しく映える設計。
-    """
+    """2xスーパーサンプリングによるスタジオ品質の透過 3D PBR マテリアルスフィア。"""
     ss = out_size * 2
     albedo = np.asarray(albedo_img.resize((512, 512), Image.Resampling.LANCZOS), dtype=np.float32) / 255.0
     normal_map = np.asarray(normal_img.resize((512, 512), Image.Resampling.LANCZOS), dtype=np.float32) / 255.0 * 2.0 - 1.0
     rough_map = np.asarray(rough_img.resize((512, 512), Image.Resampling.LANCZOS), dtype=np.float32) / 255.0
+    ao_map = np.asarray(ao_img.resize((512, 512), Image.Resampling.LANCZOS), dtype=np.float32) / 255.0
+    metal_map = (
+        np.asarray(metallic_img.resize((512, 512), Image.Resampling.LANCZOS), dtype=np.float32) / 255.0
+        if metallic_img is not None
+        else None
+    )
 
-    # Grid normalized to [-1.14, 1.14] so sphere sits cleanly with room for soft contact shadow below
     coords = np.linspace(-1.14, 1.14, ss, dtype=np.float32)
     xx, yy_raw = np.meshgrid(coords, coords)
-    # Shift sphere center slightly up (-0.04) so contact shadow sits naturally beneath
     yy = -(yy_raw + 0.04)
 
     r2 = xx * xx + yy * yy
     mask = r2 <= 1.0
     r = np.sqrt(np.clip(r2, 0.0, 4.0))
 
-    # Start with fully transparent RGBA canvas
     rgba = np.zeros((ss, ss, 4), dtype=np.float32)
 
-    # 1. Soft studio contact shadow underneath the sphere
     sh_dx = xx / 0.82
     sh_dy = (yy_raw - 0.90) / 0.17
-    sh_dist2 = sh_dx * sh_dx + sh_dy * sh_dy
-    shadow_alpha = np.exp(-sh_dist2 * 2.6) * 0.24
+    shadow_alpha = np.exp(-(sh_dx * sh_dx + sh_dy * sh_dy) * 2.6) * 0.24
     rgba[:, :, 0] = 0.06
     rgba[:, :, 1] = 0.08
     rgba[:, :, 2] = 0.14
     rgba[:, :, 3] = np.clip(shadow_alpha, 0.0, 1.0)
 
-    # 2. Sphere geometry + TBN normal-mapped PBR shading
     sx = xx[mask]
     sy = yy[mask]
     sz = np.sqrt(np.clip(1.0 - r2[mask], 0.0, 1.0))
 
-    # Subtle artistic tilt (pitch + yaw) for appealing UV framing
     yaw, pitch = 0.35, 0.18
     cy, sy_r = math.cos(yaw), math.sin(yaw)
     cp, sp = math.cos(pitch), math.sin(pitch)
@@ -261,20 +364,17 @@ def render_pbr_sphere(
     ry = sy * cp - rz1 * sp
     rz = sy * sp + rz1 * cp
 
-    # Spherical UV with equirectangular wrap (2:1 horizontal to avoid squishing)
     u = (np.arctan2(rx, rz) / (2.0 * math.pi) + 0.5) * 2.0 * repeat
     v = (np.arccos(np.clip(ry, -1.0, 1.0)) / math.pi) * repeat
 
-    # Convert albedo from sRGB to linear for physically plausible lighting
     alb_srgb = _bilinear_sample(albedo, u, v)
     alb_lin = np.power(np.clip(alb_srgb, 0.0, 1.0), 2.2)
-
     n_tan = _bilinear_sample(normal_map, u, v)
-    rough = np.clip(_bilinear_sample(rough_map, u, v), 0.10, 0.96)
+    rough = np.clip(_bilinear_sample(rough_map, u, v), 0.08, 0.96)
+    ao = np.clip(_bilinear_sample(ao_map, u, v), 0.2, 1.0)
+    metal = np.clip(_bilinear_sample(metal_map, u, v), 0.0, 1.0) if metal_map is not None else np.zeros_like(rough)
 
-    # Construct orthonormal TBN on sphere surface in camera space
     N = np.stack([sx, sy, sz], axis=-1)
-    # Tangent along longitude
     t_len = np.sqrt(sx * sx + sz * sz) + 1e-6
     T = np.stack([sz / t_len, np.zeros_like(sx), -sx / t_len], axis=-1)
     B = np.cross(N, T)
@@ -285,57 +385,47 @@ def render_pbr_sphere(
     W = T * tnx[:, None] + B * tny[:, None] + N * tnz[:, None]
     W /= np.linalg.norm(W, axis=-1, keepdims=True) + 1e-6
 
-    # View vector (orthographic studio camera looking down -Z)
     V = np.array([0.0, 0.0, 1.0], dtype=np.float32)
-
-    # Studio 3-point lighting: Warm softbox key (upper-left), cool fill (right), subtle top-back rim
-    L_key = np.array([-0.58, 0.64, 0.72], dtype=np.float32)
-    L_key /= np.linalg.norm(L_key)
-    L_fill = np.array([0.72, 0.10, 0.55], dtype=np.float32)
-    L_fill /= np.linalg.norm(L_fill)
-    L_rim = np.array([0.35, 0.78, -0.45], dtype=np.float32)
-    L_rim /= np.linalg.norm(L_rim)
+    L_key = np.array([-0.58, 0.64, 0.72], dtype=np.float32); L_key /= np.linalg.norm(L_key)
+    L_fill = np.array([0.72, 0.10, 0.55], dtype=np.float32); L_fill /= np.linalg.norm(L_fill)
+    L_rim = np.array([0.35, 0.78, -0.45], dtype=np.float32); L_rim /= np.linalg.norm(L_rim)
 
     ndl_key = np.clip(np.sum(W * L_key, axis=-1), 0.0, 1.0)
     ndl_fill = np.clip(np.sum(W * L_fill, axis=-1), 0.0, 1.0)
     ndl_rim = np.clip(np.sum(W * L_rim, axis=-1), 0.0, 1.0)
 
-    # GGX-like specular lobe
-    H_key = L_key + V
-    H_key /= np.linalg.norm(H_key)
+    H_key = L_key + V; H_key /= np.linalg.norm(H_key)
     ndh_key = np.clip(np.sum(W * H_key, axis=-1), 0.0, 1.0)
-    shininess = 6.0 + (1.0 - rough) ** 2.6 * 120.0
-    spec_intensity = (0.04 + (1.0 - rough) ** 1.6 * 0.52) * ndl_key
-    spec_key = np.power(ndh_key, shininess) * spec_intensity
+    shininess = 6.0 + (1.0 - rough) ** 2.6 * 130.0
+    spec_intensity = (0.04 + (1.0 - rough) ** 1.5 * 0.58) * ndl_key
+    spec_lobe = np.power(ndh_key, shininess) * spec_intensity
 
-    # Fresnel + studio hemisphere ambient (bright studio white floor bounce)
+    # Metallic F0 tinting
+    spec_tint = (1.0 - metal[:, None]) * np.array([1.12, 1.09, 1.04], dtype=np.float32) + metal[:, None] * alb_lin * 1.45
+
     ndv = np.clip(np.sum(W * V, axis=-1), 0.0, 1.0)
     fresnel = np.power(1.0 - ndv, 3.6)
     hemi = W[:, 1] * 0.5 + 0.5
-    ambient_sky = np.array([0.34, 0.36, 0.41], dtype=np.float32)
-    ambient_bounce = np.array([0.20, 0.20, 0.22], dtype=np.float32)
-    ambient = ambient_bounce * (1.0 - hemi[:, None]) + ambient_sky * hemi[:, None]
+    ambient_sky = np.array([0.36, 0.38, 0.43], dtype=np.float32)
+    ambient_bounce = np.array([0.21, 0.21, 0.23], dtype=np.float32)
+    ambient = (ambient_bounce * (1.0 - hemi[:, None]) + ambient_sky * hemi[:, None]) * ao[:, None]
 
-    # Subtle spherical AO near outer limb so sphere reads crisply on white cards
     limb_ao = 0.84 + 0.16 * np.power(np.clip(sz, 0.0, 1.0), 0.45)
 
     key_col = np.array([1.12, 1.09, 1.04], dtype=np.float32)
     fill_col = np.array([0.34, 0.38, 0.46], dtype=np.float32)
     rim_col = np.array([0.48, 0.52, 0.62], dtype=np.float32)
 
-    diffuse = alb_lin * (ambient + key_col * ndl_key[:, None] * 0.96 + fill_col * ndl_fill[:, None] * 0.55)
-    specular = key_col * spec_key[:, None]
+    diffuse_weight = 1.0 - metal[:, None] * 0.85
+    diffuse = alb_lin * diffuse_weight * (ambient + key_col * ndl_key[:, None] * 0.96 + fill_col * ndl_fill[:, None] * 0.55)
+    specular = spec_tint * spec_lobe[:, None]
     rim = rim_col * (fresnel * (0.20 + 0.55 * ndl_rim))[:, None] * (0.28 + 0.55 * (1.0 - rough[:, None]))
 
     lin_col = (diffuse + specular + rim) * limb_ao[:, None]
-    # Gentle ACES filmic tone map + linear->sRGB gamma
     mapped = (lin_col * (2.51 * lin_col + 0.03)) / (lin_col * (2.43 * lin_col + 0.59) + 0.14)
     srgb = np.power(np.clip(mapped, 0.0, 1.0), 1.0 / 2.2)
 
-    # Anti-aliased edge feathering across last 1.5px at 2x resolution
     edge_alpha = np.clip((1.0 - r[mask]) / 0.0045, 0.0, 1.0)
-
-    # Alpha-composite sphere over contact shadow
     bg_rgb = rgba[mask, :3]
     bg_a = rgba[mask, 3]
     out_a = edge_alpha + bg_a * (1.0 - edge_alpha)
@@ -369,7 +459,7 @@ def human_size(path: Path) -> str:
     return f"{b / (1024 * 1024):.2f} MB"
 
 
-def build(size: int = 1024, thumb_size: int = 512, sphere_size: int = 440) -> None:
+def build(size_arg: str = "auto", thumb_size: int = 512, sphere_size: int = 440) -> None:
     TEX_DIR.mkdir(parents=True, exist_ok=True)
     THUMB_DIR.mkdir(parents=True, exist_ok=True)
     MAPS_DIR.mkdir(parents=True, exist_ok=True)
@@ -381,8 +471,15 @@ def build(size: int = 1024, thumb_size: int = 512, sphere_size: int = 440) -> No
         for item in meta_list:
             meta_map[item["id"]] = item
 
+    # Select only base Albedo raw images (ignore auxiliary *_height, *_roughness, *_metallic, etc.)
     raw_files = sorted(
-        [p for p in RAW_DIR.iterdir() if p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}],
+        [
+            p
+            for p in RAW_DIR.iterdir()
+            if p.is_file()
+            and p.suffix.lower() in IMAGE_EXTS
+            and not any(p.stem.endswith(suf) for suf in AUX_SUFFIXES)
+        ],
         key=lambda p: p.name,
     )
 
@@ -391,40 +488,91 @@ def build(size: int = 1024, thumb_size: int = 512, sphere_size: int = 440) -> No
         tex_id = raw_path.stem
         meta = meta_map.get(tex_id, {})
 
-        print(f"Processing: {tex_id} ...")
         img = Image.open(raw_path).convert("RGB")
+        size = pick_output_size(img, size_arg)
+        res_tier = "4K" if size >= 4096 else ("2K" if size >= 2048 else "1K")
+
+        # Detect optional dedicated HQ multi-pass maps from Nano Banana 4
+        aux_height = find_aux_map(tex_id, ("_height", "_displacement"))
+        aux_rough = find_aux_map(tex_id, ("_roughness",))
+        aux_metal = find_aux_map(tex_id, ("_metallic",))
+        aux_normal = find_aux_map(tex_id, ("_normal",))
+        aux_ao = find_aux_map(tex_id, ("_ao",))
+
+        hq_sources = [k for k, p in [("height", aux_height), ("roughness", aux_rough), ("metallic", aux_metal)] if p]
+        tag_str = f" [HQ maps: {','.join(hq_sources)}]" if hq_sources else ""
+        print(f"Processing: {tex_id} ({res_tier}){tag_str} ...")
+
         sq = center_square_resize(img, size)
         arr = np.asarray(sq, dtype=np.float32)
 
-        seamless_mode = meta.get("seamlessMode", "auto")
+        # Keep native pixels intact when dedicated auxiliary maps exist so pixel alignment stays 100% locked
+        seamless_mode = "preserve" if hq_sources else meta.get("seamlessMode", "auto")
         processed_arr = make_seamless(arr, mode=seamless_mode)
         albedo_img = Image.fromarray(np.clip(processed_arr, 0, 255).astype(np.uint8), mode="RGB")
 
-        # 1. Albedo PNG
+        # 1. Albedo PNG + Flat WebP thumb
         albedo_path = TEX_DIR / f"{tex_id}.png"
         albedo_img.save(albedo_path, format="PNG", optimize=True)
 
-        # 2. Flat WebP thumbnail
         thumb_img = albedo_img.resize((thumb_size, thumb_size), Image.Resampling.LANCZOS)
         thumb_path = THUMB_DIR / f"{tex_id}.webp"
         thumb_img.save(thumb_path, format="WEBP", quality=86, method=6)
 
-        # 3. PBR Normal & Roughness maps
-        normal_strength = float(meta.get("normalStrength", 2.4))
-        base_roughness = float(meta.get("baseRoughness", 0.65))
-        normal_img = generate_normal_map(processed_arr, strength=normal_strength)
-        rough_img = generate_roughness_map(processed_arr, base_roughness=base_roughness)
+        # 2. Height / Displacement Map (Dedicated AI Height if present, else improved multi-scale estimator)
+        if aux_height:
+            h_img_raw = center_square_resize(Image.open(aux_height).convert("L"), size)
+            height = np.asarray(h_img_raw, dtype=np.float32) / 255.0
+        else:
+            flat_suppress = float(meta.get("flatColorSuppress", 0.55 if meta.get("categoryId") in {"concrete", "stone"} else 0.15))
+            height = estimate_height_from_albedo(processed_arr, flat_color_suppress=flat_suppress)
 
+        disp_img = Image.fromarray(np.clip(height * 255.0, 0, 255).astype(np.uint8), mode="L")
+        disp_path = MAPS_DIR / f"{tex_id}_displacement.png"
+        disp_img.save(disp_path, format="PNG", optimize=True)
+
+        # 3. Normal Map (OpenGL — mathematically differentiated from Height via Scharr)
+        if aux_normal:
+            normal_img = center_square_resize(Image.open(aux_normal).convert("RGB"), size)
+        else:
+            normal_strength = float(meta.get("normalStrength", 2.4))
+            normal_img = generate_normal_from_height(height, strength=normal_strength)
         normal_path = MAPS_DIR / f"{tex_id}_normal.png"
-        rough_path = MAPS_DIR / f"{tex_id}_roughness.png"
         normal_img.save(normal_path, format="PNG", optimize=True)
+
+        # 4. Ambient Occlusion Map (physically derived from Height via multi-radius cavity occlusion)
+        if aux_ao:
+            ao_img = center_square_resize(Image.open(aux_ao).convert("L"), size)
+        else:
+            ao_strength = float(meta.get("aoStrength", 1.15))
+            ao_img = generate_ao_from_height(height, strength=ao_strength)
+        ao_path = MAPS_DIR / f"{tex_id}_ao.png"
+        ao_img.save(ao_path, format="PNG", optimize=True)
+
+        # 5. Roughness Map (Dedicated AI Roughness if present, else calibrated surface estimator)
+        if aux_rough:
+            rough_img = center_square_resize(Image.open(aux_rough).convert("L"), size)
+        else:
+            base_roughness = float(meta.get("baseRoughness", 0.65))
+            rough_img = generate_roughness_map(processed_arr, height, base_roughness=base_roughness)
+        rough_path = MAPS_DIR / f"{tex_id}_roughness.png"
         rough_img.save(rough_path, format="PNG", optimize=True)
 
-        # 4. Pre-rendered studio 3D PBR Sphere thumbnail (transparent WebP)
+        # 6. Optional Metallic Map
+        metal_img = None
+        metal_path = None
+        if aux_metal:
+            metal_img = center_square_resize(Image.open(aux_metal).convert("L"), size)
+            metal_path = MAPS_DIR / f"{tex_id}_metallic.png"
+            metal_img.save(metal_path, format="PNG", optimize=True)
+
+        # 7. Studio 3D PBR Sphere render
         sphere_img = render_pbr_sphere(
             albedo_img,
             normal_img,
             rough_img,
+            ao_img,
+            metallic_img=metal_img,
             out_size=sphere_size,
             repeat=float(meta.get("sphereRepeat", 1.55)),
             normal_boost=float(meta.get("sphereNormalBoost", 1.35)),
@@ -433,7 +581,32 @@ def build(size: int = 1024, thumb_size: int = 512, sphere_size: int = 440) -> No
         sphere_img.save(sphere_path, format="WEBP", quality=90, method=6)
 
         palette = extract_palette(albedo_img, n_colors=5)
-        res_tier = "1K" if size <= 1024 else ("2K" if size <= 2048 else "4K")
+
+        included_maps = ["albedo", "normal", "roughness", "displacement", "ao"]
+        files_dict = {
+            "thumb": f"assets/thumbs/{tex_id}.webp",
+            "sphere": f"assets/spheres/{tex_id}.webp",
+            "albedo": f"assets/textures/{tex_id}.png",
+            "normal": f"assets/maps/{tex_id}_normal.png",
+            "roughness": f"assets/maps/{tex_id}_roughness.png",
+            "displacement": f"assets/maps/{tex_id}_displacement.png",
+            "ao": f"assets/maps/{tex_id}_ao.png",
+        }
+        sizes_dict = {
+            "albedo": human_size(albedo_path),
+            "albedoBytes": albedo_path.stat().st_size,
+            "normal": human_size(normal_path),
+            "roughness": human_size(rough_path),
+            "displacement": human_size(disp_path),
+            "ao": human_size(ao_path),
+            "thumb": human_size(thumb_path),
+            "sphere": human_size(sphere_path),
+        }
+
+        if metal_path is not None:
+            included_maps.append("metallic")
+            files_dict["metallic"] = f"assets/maps/{tex_id}_metallic.png"
+            sizes_dict["metallic"] = human_size(metal_path)
 
         entry = {
             "id": tex_id,
@@ -452,26 +625,14 @@ def build(size: int = 1024, thumb_size: int = 512, sphere_size: int = 440) -> No
             "resolutionTier": res_tier,
             "width": size,
             "height": size,
-            "maps": ["albedo", "normal", "roughness"],
+            "maps": included_maps,
+            "hqMultiPass": bool(hq_sources),
             "seamless": True,
             "license": "CC BY 4.0",
             "createdAt": meta.get("createdAt", date.today().isoformat()),
             "palette": palette,
-            "files": {
-                "thumb": f"assets/thumbs/{tex_id}.webp",
-                "sphere": f"assets/spheres/{tex_id}.webp",
-                "albedo": f"assets/textures/{tex_id}.png",
-                "normal": f"assets/maps/{tex_id}_normal.png",
-                "roughness": f"assets/maps/{tex_id}_roughness.png",
-            },
-            "sizes": {
-                "albedo": human_size(albedo_path),
-                "albedoBytes": albedo_path.stat().st_size,
-                "normal": human_size(normal_path),
-                "roughness": human_size(rough_path),
-                "thumb": human_size(thumb_path),
-                "sphere": human_size(sphere_path),
-            },
+            "files": files_dict,
+            "sizes": sizes_dict,
         }
         entries.append(entry)
 
@@ -485,13 +646,13 @@ def build(size: int = 1024, thumb_size: int = 512, sphere_size: int = 440) -> No
     }
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
     OUT_JSON.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"Done! Wrote {len(entries)} textures (with 3D PBR spheres) to {OUT_JSON}")
+    print(f"Done! Wrote {len(entries)} HQ PBR textures to {OUT_JSON}")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Build TEX.54K.DEV texture assets and catalog JSON.")
-    parser.add_argument("--size", type=int, default=1024, help="Output square texture resolution (default: 1024)")
-    parser.add_argument("--thumb-size", type=int, default=512, help="Flat WebP thumbnail resolution (default: 512)")
-    parser.add_argument("--sphere-size", type=int, default=440, help="3D Sphere WebP resolution (default: 440)")
+    parser = argparse.ArgumentParser(description="Build TEX.54K.DEV HQ PBR assets and catalog JSON.")
+    parser.add_argument("--size", default="auto", help="Output resolution: auto, 1024, 2048, or 4096 (default: auto)")
+    parser.add_argument("--thumb-size", type=int, default=512, help="Flat WebP thumbnail resolution")
+    parser.add_argument("--sphere-size", type=int, default=440, help="3D Sphere WebP resolution")
     args = parser.parse_args()
-    build(size=args.size, thumb_size=args.thumb_size, sphere_size=args.sphere_size)
+    build(size_arg=args.size, thumb_size=args.thumb_size, sphere_size=args.sphere_size)

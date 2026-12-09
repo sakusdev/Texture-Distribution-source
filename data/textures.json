@@ -27,8 +27,11 @@
       "maps": [
         "albedo",
         "normal",
-        "roughness"
+        "roughness",
+        "displacement",
+        "ao"
       ],
+      "hqMultiPass": false,
       "seamless": true,
       "license": "CC BY 4.0",
       "createdAt": "2026-12-09",
@@ -44,173 +47,19 @@
         "sphere": "assets/spheres/oak-wood-planks.webp",
         "albedo": "assets/textures/oak-wood-planks.png",
         "normal": "assets/maps/oak-wood-planks_normal.png",
-        "roughness": "assets/maps/oak-wood-planks_roughness.png"
+        "roughness": "assets/maps/oak-wood-planks_roughness.png",
+        "displacement": "assets/maps/oak-wood-planks_displacement.png",
+        "ao": "assets/maps/oak-wood-planks_ao.png"
       },
       "sizes": {
         "albedo": "1.33 MB",
         "albedoBytes": 1391852,
-        "normal": "1.90 MB",
-        "roughness": "397 KB",
+        "normal": "2.30 MB",
+        "roughness": "679 KB",
+        "displacement": "806 KB",
+        "ao": "657 KB",
         "thumb": "35 KB",
-        "sphere": "43 KB"
-      }
-    },
-    {
-      "id": "mossy-cobblestone",
-      "title": "苔むした御影石の石畳",
-      "titleEn": "Mossy Forest Stone",
-      "category": "石材・レンガ",
-      "categoryEn": "Stone & Masonry",
-      "categoryId": "stone",
-      "description": "風化した丸みのある花崗岩の石畳と、目地に生えた柔らかな苔のディテール。ファンタジー・歴史系3Dシーンや地面マテリアルに。",
-      "descriptionEn": "Weathered granite cobblestones nestled in dark earthen mortar with soft green moss crevices for terrain and architectural scenes.",
-      "tags": [
-        "Stone",
-        "Cobblestone",
-        "Moss",
-        "Ground",
-        "石畳",
-        "石材",
-        "苔"
-      ],
-      "resolution": "1024×1024",
-      "resolutionTier": "1K",
-      "width": 1024,
-      "height": 1024,
-      "maps": [
-        "albedo",
-        "normal",
-        "roughness"
-      ],
-      "seamless": true,
-      "license": "CC BY 4.0",
-      "createdAt": "2026-12-09",
-      "palette": [
-        "#7c7870",
-        "#514b3e",
-        "#6c675d",
-        "#837e76",
-        "#89857d"
-      ],
-      "files": {
-        "thumb": "assets/thumbs/mossy-cobblestone.webp",
-        "sphere": "assets/spheres/mossy-cobblestone.webp",
-        "albedo": "assets/textures/mossy-cobblestone.png",
-        "normal": "assets/maps/mossy-cobblestone_normal.png",
-        "roughness": "assets/maps/mossy-cobblestone_roughness.png"
-      },
-      "sizes": {
-        "albedo": "2.18 MB",
-        "albedoBytes": 2290805,
-        "normal": "2.61 MB",
-        "roughness": "565 KB",
-        "thumb": "88 KB",
-        "sphere": "65 KB"
-      }
-    },
-    {
-      "id": "brushed-titanium-panel",
-      "title": "ヘアラインチタンSFパネル",
-      "titleEn": "Sci-Fi Titanium Panels",
-      "category": "金属・SFパネル",
-      "categoryEn": "Metal & Sci-Fi",
-      "categoryId": "metal",
-      "description": "微細なヘアライン加工と精密なパネルラインを持つダークガンメタル調のチタン外装。SF背景、メカ表面、インダストリアル用途に。",
-      "descriptionEn": "Dark gunmetal brushed anodized titanium hull panels with crisp interlocking seams and micro-fasteners for sci-fi and industrial assets.",
-      "tags": [
-        "Metal",
-        "Sci-Fi",
-        "Titanium",
-        "Panels",
-        "金属",
-        "SF",
-        "パネル"
-      ],
-      "resolution": "1024×1024",
-      "resolutionTier": "1K",
-      "width": 1024,
-      "height": 1024,
-      "maps": [
-        "albedo",
-        "normal",
-        "roughness"
-      ],
-      "seamless": true,
-      "license": "CC BY 4.0",
-      "createdAt": "2026-12-09",
-      "palette": [
-        "#323233",
-        "#2e2e2d",
-        "#393a39",
-        "#363736",
-        "#3b3c3c"
-      ],
-      "files": {
-        "thumb": "assets/thumbs/brushed-titanium-panel.webp",
-        "sphere": "assets/spheres/brushed-titanium-panel.webp",
-        "albedo": "assets/textures/brushed-titanium-panel.png",
-        "normal": "assets/maps/brushed-titanium-panel_normal.png",
-        "roughness": "assets/maps/brushed-titanium-panel_roughness.png"
-      },
-      "sizes": {
-        "albedo": "902 KB",
-        "albedoBytes": 923779,
-        "normal": "1.30 MB",
-        "roughness": "234 KB",
-        "thumb": "5 KB",
-        "sphere": "27 KB"
-      }
-    },
-    {
-      "id": "architectural-terrazzo",
-      "title": "モダン建築テラゾー",
-      "titleEn": "Architectural Terrazzo",
-      "category": "コンクリート・石材",
-      "categoryEn": "Concrete & Plaster",
-      "categoryId": "concrete",
-      "description": "淡いグレーのセメント地にセージグリーン・テラコッタ・玄武岩チップを散りばめた現代的なテラゾー仕上げ。プロダクト背景や床材に。",
-      "descriptionEn": "Honed pale grey cement terrazzo embedded with sage green, terracotta, cream limestone, and charcoal mineral chips.",
-      "tags": [
-        "Concrete",
-        "Terrazzo",
-        "Modern",
-        "Architectural",
-        "テラゾー",
-        "コンクリート"
-      ],
-      "resolution": "1024×1024",
-      "resolutionTier": "1K",
-      "width": 1024,
-      "height": 1024,
-      "maps": [
-        "albedo",
-        "normal",
-        "roughness"
-      ],
-      "seamless": true,
-      "license": "CC BY 4.0",
-      "createdAt": "2026-12-09",
-      "palette": [
-        "#c3beb3",
-        "#c5c0b5",
-        "#bdb8ac",
-        "#999386",
-        "#cec7b9"
-      ],
-      "files": {
-        "thumb": "assets/thumbs/architectural-terrazzo.webp",
-        "sphere": "assets/spheres/architectural-terrazzo.webp",
-        "albedo": "assets/textures/architectural-terrazzo.png",
-        "normal": "assets/maps/architectural-terrazzo_normal.png",
-        "roughness": "assets/maps/architectural-terrazzo_roughness.png"
-      },
-      "sizes": {
-        "albedo": "1.88 MB",
-        "albedoBytes": 1969791,
-        "normal": "2.13 MB",
-        "roughness": "499 KB",
-        "thumb": "68 KB",
-        "sphere": "46 KB"
+        "sphere": "56 KB"
       }
     },
     {
@@ -238,8 +87,11 @@
       "maps": [
         "albedo",
         "normal",
-        "roughness"
+        "roughness",
+        "displacement",
+        "ao"
       ],
+      "hqMultiPass": false,
       "seamless": true,
       "license": "CC BY 4.0",
       "createdAt": "2026-12-09",
@@ -255,15 +107,198 @@
         "sphere": "assets/spheres/raw-oatmeal-linen.webp",
         "albedo": "assets/textures/raw-oatmeal-linen.png",
         "normal": "assets/maps/raw-oatmeal-linen_normal.png",
-        "roughness": "assets/maps/raw-oatmeal-linen_roughness.png"
+        "roughness": "assets/maps/raw-oatmeal-linen_roughness.png",
+        "displacement": "assets/maps/raw-oatmeal-linen_displacement.png",
+        "ao": "assets/maps/raw-oatmeal-linen_ao.png"
       },
       "sizes": {
         "albedo": "2.34 MB",
         "albedoBytes": 2452863,
-        "normal": "2.66 MB",
-        "roughness": "613 KB",
+        "normal": "2.80 MB",
+        "roughness": "765 KB",
+        "displacement": "1003 KB",
+        "ao": "476 KB",
         "thumb": "63 KB",
-        "sphere": "34 KB"
+        "sphere": "44 KB"
+      }
+    },
+    {
+      "id": "mossy-cobblestone",
+      "title": "苔むした御影石の石畳",
+      "titleEn": "Mossy Forest Stone",
+      "category": "石材・レンガ",
+      "categoryEn": "Stone & Masonry",
+      "categoryId": "stone",
+      "description": "風化した丸みのある花崗岩の石畳と、目地に生えた柔らかな苔のディテール。ファンタジー・歴史系3Dシーンや地面マテリアルに。",
+      "descriptionEn": "Weathered granite cobblestones nestled in dark earthen mortar with soft green moss crevices for terrain and architectural scenes.",
+      "tags": [
+        "Stone",
+        "Cobblestone",
+        "Moss",
+        "Ground",
+        "石畳",
+        "石材",
+        "苔"
+      ],
+      "resolution": "1024×1024",
+      "resolutionTier": "1K",
+      "width": 1024,
+      "height": 1024,
+      "maps": [
+        "albedo",
+        "normal",
+        "roughness",
+        "displacement",
+        "ao"
+      ],
+      "hqMultiPass": false,
+      "seamless": true,
+      "license": "CC BY 4.0",
+      "createdAt": "2026-12-09",
+      "palette": [
+        "#7c7870",
+        "#514b3e",
+        "#6c675d",
+        "#837e76",
+        "#89857d"
+      ],
+      "files": {
+        "thumb": "assets/thumbs/mossy-cobblestone.webp",
+        "sphere": "assets/spheres/mossy-cobblestone.webp",
+        "albedo": "assets/textures/mossy-cobblestone.png",
+        "normal": "assets/maps/mossy-cobblestone_normal.png",
+        "roughness": "assets/maps/mossy-cobblestone_roughness.png",
+        "displacement": "assets/maps/mossy-cobblestone_displacement.png",
+        "ao": "assets/maps/mossy-cobblestone_ao.png"
+      },
+      "sizes": {
+        "albedo": "2.18 MB",
+        "albedoBytes": 2290805,
+        "normal": "2.65 MB",
+        "roughness": "693 KB",
+        "displacement": "903 KB",
+        "ao": "650 KB",
+        "thumb": "88 KB",
+        "sphere": "67 KB"
+      }
+    },
+    {
+      "id": "brushed-titanium-panel",
+      "title": "ヘアラインチタンSFパネル",
+      "titleEn": "Sci-Fi Titanium Panels",
+      "category": "金属・SFパネル",
+      "categoryEn": "Metal & Sci-Fi",
+      "categoryId": "metal",
+      "description": "微細なヘアライン加工と精密なパネルラインを持つダークガンメタル調のチタン外装。SF背景、メカ表面、インダストリアル用途に。",
+      "descriptionEn": "Dark gunmetal brushed anodized titanium hull panels with crisp interlocking seams and micro-fasteners for sci-fi and industrial assets.",
+      "tags": [
+        "Metal",
+        "Sci-Fi",
+        "Titanium",
+        "Panels",
+        "金属",
+        "SF",
+        "パネル"
+      ],
+      "resolution": "1024×1024",
+      "resolutionTier": "1K",
+      "width": 1024,
+      "height": 1024,
+      "maps": [
+        "albedo",
+        "normal",
+        "roughness",
+        "displacement",
+        "ao"
+      ],
+      "hqMultiPass": false,
+      "seamless": true,
+      "license": "CC BY 4.0",
+      "createdAt": "2026-12-09",
+      "palette": [
+        "#323233",
+        "#2e2e2d",
+        "#393a39",
+        "#363736",
+        "#3b3c3c"
+      ],
+      "files": {
+        "thumb": "assets/thumbs/brushed-titanium-panel.webp",
+        "sphere": "assets/spheres/brushed-titanium-panel.webp",
+        "albedo": "assets/textures/brushed-titanium-panel.png",
+        "normal": "assets/maps/brushed-titanium-panel_normal.png",
+        "roughness": "assets/maps/brushed-titanium-panel_roughness.png",
+        "displacement": "assets/maps/brushed-titanium-panel_displacement.png",
+        "ao": "assets/maps/brushed-titanium-panel_ao.png"
+      },
+      "sizes": {
+        "albedo": "902 KB",
+        "albedoBytes": 923779,
+        "normal": "1.91 MB",
+        "roughness": "522 KB",
+        "displacement": "613 KB",
+        "ao": "574 KB",
+        "thumb": "5 KB",
+        "sphere": "41 KB"
+      }
+    },
+    {
+      "id": "architectural-terrazzo",
+      "title": "モダン建築テラゾー",
+      "titleEn": "Architectural Terrazzo",
+      "category": "コンクリート・左官",
+      "categoryEn": "Concrete & Plaster",
+      "categoryId": "concrete",
+      "description": "淡いグレーのセメント地にセージグリーン・テラコッタ・玄武岩チップを散りばめた現代的なテラゾー仕上げ。プロダクト背景や床材に。",
+      "descriptionEn": "Honed pale grey cement terrazzo embedded with sage green, terracotta, cream limestone, and charcoal mineral chips.",
+      "tags": [
+        "Concrete",
+        "Terrazzo",
+        "Modern",
+        "Architectural",
+        "テラゾー",
+        "コンクリート"
+      ],
+      "resolution": "1024×1024",
+      "resolutionTier": "1K",
+      "width": 1024,
+      "height": 1024,
+      "maps": [
+        "albedo",
+        "normal",
+        "roughness",
+        "displacement",
+        "ao"
+      ],
+      "hqMultiPass": false,
+      "seamless": true,
+      "license": "CC BY 4.0",
+      "createdAt": "2026-12-09",
+      "palette": [
+        "#c3beb3",
+        "#c5c0b5",
+        "#bdb8ac",
+        "#999386",
+        "#cec7b9"
+      ],
+      "files": {
+        "thumb": "assets/thumbs/architectural-terrazzo.webp",
+        "sphere": "assets/spheres/architectural-terrazzo.webp",
+        "albedo": "assets/textures/architectural-terrazzo.png",
+        "normal": "assets/maps/architectural-terrazzo_normal.png",
+        "roughness": "assets/maps/architectural-terrazzo_roughness.png",
+        "displacement": "assets/maps/architectural-terrazzo_displacement.png",
+        "ao": "assets/maps/architectural-terrazzo_ao.png"
+      },
+      "sizes": {
+        "albedo": "1.88 MB",
+        "albedoBytes": 1969791,
+        "normal": "2.17 MB",
+        "roughness": "616 KB",
+        "displacement": "828 KB",
+        "ao": "707 KB",
+        "thumb": "68 KB",
+        "sphere": "51 KB"
       }
     },
     {
@@ -291,8 +326,11 @@
       "maps": [
         "albedo",
         "normal",
-        "roughness"
+        "roughness",
+        "displacement",
+        "ao"
       ],
+      "hqMultiPass": false,
       "seamless": true,
       "license": "CC BY 4.0",
       "createdAt": "2026-12-09",
@@ -308,15 +346,19 @@
         "sphere": "assets/spheres/handcrafted-washi-paper.webp",
         "albedo": "assets/textures/handcrafted-washi-paper.png",
         "normal": "assets/maps/handcrafted-washi-paper_normal.png",
-        "roughness": "assets/maps/handcrafted-washi-paper_roughness.png"
+        "roughness": "assets/maps/handcrafted-washi-paper_roughness.png",
+        "displacement": "assets/maps/handcrafted-washi-paper_displacement.png",
+        "ao": "assets/maps/handcrafted-washi-paper_ao.png"
       },
       "sizes": {
         "albedo": "1.46 MB",
         "albedoBytes": 1533121,
-        "normal": "1.82 MB",
-        "roughness": "392 KB",
+        "normal": "2.50 MB",
+        "roughness": "713 KB",
+        "displacement": "914 KB",
+        "ao": "584 KB",
         "thumb": "32 KB",
-        "sphere": "26 KB"
+        "sphere": "50 KB"
       }
     }
   ]

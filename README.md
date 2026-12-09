@@ -1,32 +1,47 @@
-# Texture-Distribution-source (TEX.54K.DEV Asset Archive)
+# Texture-Distribution-source (TEX.54K.DEV HQ PBR Archive)
 
-AI生成シームレステクスチャおよびPBRマップ（Albedo / Normal / Roughness / 3Dスフィア）の配布用アセットリポジトリです。  
-Webサイト本体（Cloudflare Workers / `Texture-Distribution-web`）から `/gh/*` エッジキャッシュ経由で配信されます。
+AI生成シームレステクスチャおよび **5〜6マップ構成の HQ PBR マテリアル**（Albedo / Normal / Roughness / Displacement / Ambient Occlusion / 必要時 Metallic + 3Dスフィア）の配布用リポジトリです。
 
 ## 収録フォーマット
 
-- `assets/textures/<id>.png` — 1024×1024 シームレス Albedo（カラー）
+- `assets/textures/<id>.png` — 1K / 2K / 4K シームレス Albedo（カラー）
 - `assets/thumbs/<id>.webp` — 512×512 軽量フラットサムネイル
-- `assets/spheres/<id>.webp` — 440×440 スタジオ照明レンダリング済み 3D PBRスフィア（透過WebP）
-- `assets/maps/<id>_normal.png` — 1024×1024 タンジェントスペース法線マップ
-- `assets/maps/<id>_roughness.png` — 1024×1024 ラフネスマップ
-- `data/textures.json` — Webサイトが読み込むカタログ一覧JSON
+- `assets/spheres/<id>.webp` — 440×440 スタジオ照明 3D PBRスフィア（透過WebP）
+- `assets/maps/<id>_normal.png` — OpenGL タンジェントスペース法線マップ
+- `assets/maps/<id>_roughness.png` — ラフネスマップ
+- `assets/maps/<id>_displacement.png` — Height / Displacement マップ
+- `assets/maps/<id>_ao.png` — Ambient Occlusion（HBAO）マップ
+- `assets/maps/<id>_metallic.png` — 金属素材のみ同梱
+- `data/textures.json` — Webサイトが自動読み込みするカタログJSON
 
-## 新しいテクスチャを追加する手順
+---
 
-1. AIで生成した正方形テクスチャ（PNG / JPG）を `raw_textures/` に配置します（例: `raw_textures/dark-slate.png`）。
-2. （任意）`data/catalog_meta.json` に日本語・英語タイトル、カテゴリ、タグ、説明文を追記します。
-3. ビルドスクリプトを実行します（要 Python 3 + Pillow + NumPy）：
-   ```bash
-   python3 scripts/build_catalog.py
-   ```
-4. コミット＆Pushします：
-   ```bash
-   git add .
-   git commit -m "Add new texture: dark-slate"
-   git push
-   ```
-   Cloudflare Workers 側の再デプロイなしで、最大2分以内にWebサイトへ自動反映されます。
+## HQ PBR 変換ワークフロー（Modal × Marigold v1.1・商用OK）
+
+**ETH Zürich Marigold v1.1**（CreativeML Open RAIL++-M・商用利用可）を **Modal (L4 GPU)** 上で並列実行して、Albedo 1枚から **シームレス Normal / Height / Roughness / Metallic** を一括推定できます。
+
+### 初回セットアップ（1回のみ）
+```bash
+pip install modal
+modal setup
+```
+
+### テクスチャ追加＆HQ PBR一括生成
+```bash
+# 1. Nano Banana 4 等で生成した正方形Albedo画像を raw_textures/ に配置
+#    例: raw_textures/weathered-concrete-wall.png
+
+# 2. Modal GPU でニューラル Normal / Height / Roughness / Metallic を並列推定
+modal run scripts/modal_pbr.py
+
+# 3. AO・3Dスフィア・サムネ・textures.json を構築（元解像度に応じて 1K/2K/4K 自動判定）
+python3 scripts/build_catalog.py
+
+# 4. GitHub へ Push（CF Workers サイトへ再デプロイ不要で自動反映）
+git add . && git commit -m "Add HQ PBR textures" && git push
+```
+
+> ※Modal を使わずに `python3 scripts/build_catalog.py` だけ実行した場合も、Scharr法線＋HBAO AO＋5マップがローカルCPUで自動生成されます。
 
 ## ライセンス
 
