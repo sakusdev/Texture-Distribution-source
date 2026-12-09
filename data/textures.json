@@ -5,24 +5,32 @@
     {
       "id": "oak-wood-planks",
       "title": "ウォームオーク板張り",
-      "titleEn": "Warm Architectural Oak Planks",
-      "category": "木材",
+      "titleEn": "Old Oak Wood Planks",
+      "category": "木材・ティンバー",
+      "categoryEn": "Wood & Timber",
       "categoryId": "wood",
       "description": "繊細な木目と控えめな節を備えたナチュラルなオーク材のフローリング・壁面テクスチャ。建築ビジュアライゼーションや温かみのある背景素材に最適。",
+      "descriptionEn": "Natural warm architectural oak planks with fine grain, subtle knots, and clean vertical joints for architectural visualization and games.",
       "tags": [
+        "Wood",
+        "Oak",
+        "Planks",
+        "Timber",
         "木材",
         "オーク",
-        "フローリング",
-        "建築",
-        "wood",
-        "oak",
-        "planks"
+        "フローリング"
       ],
       "resolution": "1024×1024",
+      "resolutionTier": "1K",
       "width": 1024,
       "height": 1024,
+      "maps": [
+        "albedo",
+        "normal",
+        "roughness"
+      ],
       "seamless": true,
-      "license": "CC0 1.0",
+      "license": "CC BY 4.0",
       "createdAt": "2026-12-09",
       "palette": [
         "#b58757",
@@ -33,6 +41,7 @@
       ],
       "files": {
         "thumb": "assets/thumbs/oak-wood-planks.webp",
+        "sphere": "assets/spheres/oak-wood-planks.webp",
         "albedo": "assets/textures/oak-wood-planks.png",
         "normal": "assets/maps/oak-wood-planks_normal.png",
         "roughness": "assets/maps/oak-wood-planks_roughness.png"
@@ -42,31 +51,39 @@
         "albedoBytes": 1391852,
         "normal": "1.90 MB",
         "roughness": "397 KB",
-        "thumb": "35 KB"
+        "thumb": "35 KB",
+        "sphere": "43 KB"
       }
     },
     {
       "id": "mossy-cobblestone",
       "title": "苔むした御影石の石畳",
-      "titleEn": "Weathered Mossy Cobblestone",
-      "category": "石材・建築",
+      "titleEn": "Mossy Forest Stone",
+      "category": "石材・レンガ",
+      "categoryEn": "Stone & Masonry",
       "categoryId": "stone",
       "description": "風化した丸みのある花崗岩の石畳と、目地に生えた柔らかな苔のディテール。ファンタジー・歴史系3Dシーンや地面マテリアルに。",
+      "descriptionEn": "Weathered granite cobblestones nestled in dark earthen mortar with soft green moss crevices for terrain and architectural scenes.",
       "tags": [
+        "Stone",
+        "Cobblestone",
+        "Moss",
+        "Ground",
         "石畳",
         "石材",
-        "苔",
-        "地面",
-        "ゲーム背景",
-        "stone",
-        "cobblestone",
-        "moss"
+        "苔"
       ],
       "resolution": "1024×1024",
+      "resolutionTier": "1K",
       "width": 1024,
       "height": 1024,
+      "maps": [
+        "albedo",
+        "normal",
+        "roughness"
+      ],
       "seamless": true,
-      "license": "CC0 1.0",
+      "license": "CC BY 4.0",
       "createdAt": "2026-12-09",
       "palette": [
         "#7c7870",
@@ -77,6 +94,7 @@
       ],
       "files": {
         "thumb": "assets/thumbs/mossy-cobblestone.webp",
+        "sphere": "assets/spheres/mossy-cobblestone.webp",
         "albedo": "assets/textures/mossy-cobblestone.png",
         "normal": "assets/maps/mossy-cobblestone_normal.png",
         "roughness": "assets/maps/mossy-cobblestone_roughness.png"
@@ -86,31 +104,39 @@
         "albedoBytes": 2290805,
         "normal": "2.61 MB",
         "roughness": "565 KB",
-        "thumb": "88 KB"
+        "thumb": "88 KB",
+        "sphere": "65 KB"
       }
     },
     {
       "id": "brushed-titanium-panel",
       "title": "ヘアラインチタンSFパネル",
-      "titleEn": "Brushed Anodized Titanium Panel",
-      "category": "金属・SF",
+      "titleEn": "Sci-Fi Titanium Panels",
+      "category": "金属・SFパネル",
+      "categoryEn": "Metal & Sci-Fi",
       "categoryId": "metal",
-      "description": "微細なヘアライン加工と精密なパネルラインを持つダークガンメタル調のチタン外装。SF背景、メカ表面、UIのダークマテリアルに。",
+      "description": "微細なヘアライン加工と精密なパネルラインを持つダークガンメタル調のチタン外装。SF背景、メカ表面、インダストリアル用途に。",
+      "descriptionEn": "Dark gunmetal brushed anodized titanium hull panels with crisp interlocking seams and micro-fasteners for sci-fi and industrial assets.",
       "tags": [
+        "Metal",
+        "Sci-Fi",
+        "Titanium",
+        "Panels",
         "金属",
-        "チタン",
         "SF",
-        "パネル",
-        "インダストリアル",
-        "metal",
-        "scifi",
-        "titanium"
+        "パネル"
       ],
       "resolution": "1024×1024",
+      "resolutionTier": "1K",
       "width": 1024,
       "height": 1024,
+      "maps": [
+        "albedo",
+        "normal",
+        "roughness"
+      ],
       "seamless": true,
-      "license": "CC0 1.0",
+      "license": "CC BY 4.0",
       "createdAt": "2026-12-09",
       "palette": [
         "#323233",
@@ -121,6 +147,7 @@
       ],
       "files": {
         "thumb": "assets/thumbs/brushed-titanium-panel.webp",
+        "sphere": "assets/spheres/brushed-titanium-panel.webp",
         "albedo": "assets/textures/brushed-titanium-panel.png",
         "normal": "assets/maps/brushed-titanium-panel_normal.png",
         "roughness": "assets/maps/brushed-titanium-panel_roughness.png"
@@ -129,31 +156,39 @@
         "albedo": "902 KB",
         "albedoBytes": 923779,
         "normal": "1.30 MB",
-        "roughness": "235 KB",
-        "thumb": "5 KB"
+        "roughness": "234 KB",
+        "thumb": "5 KB",
+        "sphere": "27 KB"
       }
     },
     {
       "id": "architectural-terrazzo",
       "title": "モダン建築テラゾー",
-      "titleEn": "Modern Architectural Terrazzo",
-      "category": "石材・建築",
-      "categoryId": "stone",
+      "titleEn": "Architectural Terrazzo",
+      "category": "コンクリート・石材",
+      "categoryEn": "Concrete & Plaster",
+      "categoryId": "concrete",
       "description": "淡いグレーのセメント地にセージグリーン・テラコッタ・玄武岩チップを散りばめた現代的なテラゾー仕上げ。プロダクト背景や床材に。",
+      "descriptionEn": "Honed pale grey cement terrazzo embedded with sage green, terracotta, cream limestone, and charcoal mineral chips.",
       "tags": [
+        "Concrete",
+        "Terrazzo",
+        "Modern",
+        "Architectural",
         "テラゾー",
-        "コンクリート",
-        "建築",
-        "モダン",
-        "石材",
-        "terrazzo",
-        "concrete"
+        "コンクリート"
       ],
       "resolution": "1024×1024",
+      "resolutionTier": "1K",
       "width": 1024,
       "height": 1024,
+      "maps": [
+        "albedo",
+        "normal",
+        "roughness"
+      ],
       "seamless": true,
-      "license": "CC0 1.0",
+      "license": "CC BY 4.0",
       "createdAt": "2026-12-09",
       "palette": [
         "#c3beb3",
@@ -164,6 +199,7 @@
       ],
       "files": {
         "thumb": "assets/thumbs/architectural-terrazzo.webp",
+        "sphere": "assets/spheres/architectural-terrazzo.webp",
         "albedo": "assets/textures/architectural-terrazzo.png",
         "normal": "assets/maps/architectural-terrazzo_normal.png",
         "roughness": "assets/maps/architectural-terrazzo_roughness.png"
@@ -172,32 +208,40 @@
         "albedo": "1.88 MB",
         "albedoBytes": 1969791,
         "normal": "2.13 MB",
-        "roughness": "500 KB",
-        "thumb": "68 KB"
+        "roughness": "499 KB",
+        "thumb": "68 KB",
+        "sphere": "46 KB"
       }
     },
     {
       "id": "raw-oatmeal-linen",
       "title": "生成りリネン平織りクロス",
-      "titleEn": "Raw Woven Oatmeal Linen",
+      "titleEn": "Woven Canvas Fabric",
       "category": "布・ファブリック",
+      "categoryEn": "Fabric & Canvas",
       "categoryId": "fabric",
       "description": "無漂白オートミールカラーの自然な経糸・緯糸の織り目を高精細に再現。インテリアファブリックやナチュラル系Web背景に。",
+      "descriptionEn": "Unbleached oatmeal woven linen fabric with crisp organic warp and weft slub fibers for soft interior and garment shaders.",
       "tags": [
+        "Fabric",
+        "Linen",
+        "Canvas",
+        "Cloth",
         "布",
         "リネン",
-        "ファブリック",
-        "生成り",
-        "ナチュラル",
-        "linen",
-        "fabric",
-        "cloth"
+        "ファブリック"
       ],
       "resolution": "1024×1024",
+      "resolutionTier": "1K",
       "width": 1024,
       "height": 1024,
+      "maps": [
+        "albedo",
+        "normal",
+        "roughness"
+      ],
       "seamless": true,
-      "license": "CC0 1.0",
+      "license": "CC BY 4.0",
       "createdAt": "2026-12-09",
       "palette": [
         "#d4c9b9",
@@ -208,6 +252,7 @@
       ],
       "files": {
         "thumb": "assets/thumbs/raw-oatmeal-linen.webp",
+        "sphere": "assets/spheres/raw-oatmeal-linen.webp",
         "albedo": "assets/textures/raw-oatmeal-linen.png",
         "normal": "assets/maps/raw-oatmeal-linen_normal.png",
         "roughness": "assets/maps/raw-oatmeal-linen_roughness.png"
@@ -217,31 +262,39 @@
         "albedoBytes": 2452863,
         "normal": "2.66 MB",
         "roughness": "613 KB",
-        "thumb": "63 KB"
+        "thumb": "63 KB",
+        "sphere": "34 KB"
       }
     },
     {
       "id": "handcrafted-washi-paper",
       "title": "手漉き楮（こうぞ）和紙",
-      "titleEn": "Handcrafted Kozo Washi Paper",
+      "titleEn": "Handcrafted Washi Paper",
       "category": "紙・グラフィック",
+      "categoryEn": "Paper & Graphic",
       "categoryId": "paper",
       "description": "温かなアイボリーの地色に有機的な楮の繊維が絡み合う伝統的な手漉き和紙。和風デザイン・イラストの紙質オーバーレイ・Web背景に。",
+      "descriptionEn": "Warm ivory traditional Japanese kozo washi paper with delicate translucent mulberry fiber strands and tactile pulp grain.",
       "tags": [
+        "Paper",
+        "Washi",
+        "Organic",
+        "Graphic",
         "紙",
         "和紙",
-        "楮",
-        "グラフィック",
-        "背景",
-        "paper",
-        "washi",
-        "japanese"
+        "グラフィック"
       ],
       "resolution": "1024×1024",
+      "resolutionTier": "1K",
       "width": 1024,
       "height": 1024,
+      "maps": [
+        "albedo",
+        "normal",
+        "roughness"
+      ],
       "seamless": true,
-      "license": "CC0 1.0",
+      "license": "CC BY 4.0",
       "createdAt": "2026-12-09",
       "palette": [
         "#ece6d6",
@@ -252,6 +305,7 @@
       ],
       "files": {
         "thumb": "assets/thumbs/handcrafted-washi-paper.webp",
+        "sphere": "assets/spheres/handcrafted-washi-paper.webp",
         "albedo": "assets/textures/handcrafted-washi-paper.png",
         "normal": "assets/maps/handcrafted-washi-paper_normal.png",
         "roughness": "assets/maps/handcrafted-washi-paper_roughness.png"
@@ -261,7 +315,8 @@
         "albedoBytes": 1533121,
         "normal": "1.82 MB",
         "roughness": "392 KB",
-        "thumb": "32 KB"
+        "thumb": "32 KB",
+        "sphere": "26 KB"
       }
     }
   ]
