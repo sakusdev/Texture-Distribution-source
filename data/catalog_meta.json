@@ -1,0 +1,80 @@
+[
+  {
+    "id": "oak-wood-planks",
+    "title": "ウォームオーク板張り",
+    "titleEn": "Warm Architectural Oak Planks",
+    "category": "木材",
+    "categoryId": "wood",
+    "description": "繊細な木目と控えめな節を備えたナチュラルなオーク材のフローリング・壁面テクスチャ。建築ビジュアライゼーションや温かみのある背景素材に最適。",
+    "tags": ["木材", "オーク", "フローリング", "建築", "wood", "oak", "planks"],
+    "seamlessMode": "preserve",
+    "normalStrength": 2.1,
+    "baseRoughness": 0.62,
+    "createdAt": "2026-12-09"
+  },
+  {
+    "id": "mossy-cobblestone",
+    "title": "苔むした御影石の石畳",
+    "titleEn": "Weathered Mossy Cobblestone",
+    "category": "石材・建築",
+    "categoryId": "stone",
+    "description": "風化した丸みのある花崗岩の石畳と、目地に生えた柔らかな苔のディテール。ファンタジー・歴史系3Dシーンや地面マテリアルに。",
+    "tags": ["石畳", "石材", "苔", "地面", "ゲーム背景", "stone", "cobblestone", "moss"],
+    "seamlessMode": "preserve",
+    "normalStrength": 3.0,
+    "baseRoughness": 0.78,
+    "createdAt": "2026-12-09"
+  },
+  {
+    "id": "brushed-titanium-panel",
+    "title": "ヘアラインチタンSFパネル",
+    "titleEn": "Brushed Anodized Titanium Panel",
+    "category": "金属・SF",
+    "categoryId": "metal",
+    "description": "微細なヘアライン加工と精密なパネルラインを持つダークガンメタル調のチタン外装。SF背景、メカ表面、UIのダークマテリアルに。",
+    "tags": ["金属", "チタン", "SF", "パネル", "インダストリアル", "metal", "scifi", "titanium"],
+    "seamlessMode": "preserve",
+    "normalStrength": 2.6,
+    "baseRoughness": 0.36,
+    "createdAt": "2026-12-09"
+  },
+  {
+    "id": "architectural-terrazzo",
+    "title": "モダン建築テラゾー",
+    "titleEn": "Modern Architectural Terrazzo",
+    "category": "石材・建築",
+    "categoryId": "stone",
+    "description": "淡いグレーのセメント地にセージグリーン・テラコッタ・玄武岩チップを散りばめた現代的なテラゾー仕上げ。プロダクト背景や床材に。",
+    "tags": ["テラゾー", "コンクリート", "建築", "モダン", "石材", "terrazzo", "concrete"],
+    "seamlessMode": "preserve",
+    "normalStrength": 1.6,
+    "baseRoughness": 0.44,
+    "createdAt": "2026-12-09"
+  },
+  {
+    "id": "raw-oatmeal-linen",
+    "title": "生成りリネン平織りクロス",
+    "titleEn": "Raw Woven Oatmeal Linen",
+    "category": "布・ファブリック",
+    "categoryId": "fabric",
+    "description": "無漂白オートミールカラーの自然な経糸・緯糸の織り目を高精細に再現。インテリアファブリックやナチュラル系Web背景に。",
+    "tags": ["布", "リネン", "ファブリック", "生成り", "ナチュラル", "linen", "fabric", "cloth"],
+    "seamlessMode": "preserve",
+    "normalStrength": 2.4,
+    "baseRoughness": 0.86,
+    "createdAt": "2026-12-09"
+  },
+  {
+    "id": "handcrafted-washi-paper",
+    "title": "手漉き楮（こうぞ）和紙",
+    "titleEn": "Handcrafted Kozo Washi Paper",
+    "category": "紙・グラフィック",
+    "categoryId": "paper",
+    "description": "温かなアイボリーの地色に有機的な楮の繊維が絡み合う伝統的な手漉き和紙。和風デザイン・イラストの紙質オーバーレイ・Web背景に。",
+    "tags": ["紙", "和紙", "楮", "グラフィック", "背景", "paper", "washi", "japanese"],
+    "seamlessMode": "preserve",
+    "normalStrength": 1.8,
+    "baseRoughness": 0.88,
+    "createdAt": "2026-12-09"
+  }
+]

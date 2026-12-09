@@ -1,0 +1,268 @@
+{
+  "generatedAt": "2026-12-09",
+  "count": 6,
+  "textures": [
+    {
+      "id": "oak-wood-planks",
+      "title": "ウォームオーク板張り",
+      "titleEn": "Warm Architectural Oak Planks",
+      "category": "木材",
+      "categoryId": "wood",
+      "description": "繊細な木目と控えめな節を備えたナチュラルなオーク材のフローリング・壁面テクスチャ。建築ビジュアライゼーションや温かみのある背景素材に最適。",
+      "tags": [
+        "木材",
+        "オーク",
+        "フローリング",
+        "建築",
+        "wood",
+        "oak",
+        "planks"
+      ],
+      "resolution": "1024×1024",
+      "width": 1024,
+      "height": 1024,
+      "seamless": true,
+      "license": "CC0 1.0",
+      "createdAt": "2026-12-09",
+      "palette": [
+        "#b58757",
+        "#b78a5a",
+        "#b18252",
+        "#b98c5c",
+        "#be9261"
+      ],
+      "files": {
+        "thumb": "assets/thumbs/oak-wood-planks.webp",
+        "albedo": "assets/textures/oak-wood-planks.png",
+        "normal": "assets/maps/oak-wood-planks_normal.png",
+        "roughness": "assets/maps/oak-wood-planks_roughness.png"
+      },
+      "sizes": {
+        "albedo": "1.33 MB",
+        "albedoBytes": 1391852,
+        "normal": "1.90 MB",
+        "roughness": "397 KB",
+        "thumb": "35 KB"
+      }
+    },
+    {
+      "id": "mossy-cobblestone",
+      "title": "苔むした御影石の石畳",
+      "titleEn": "Weathered Mossy Cobblestone",
+      "category": "石材・建築",
+      "categoryId": "stone",
+      "description": "風化した丸みのある花崗岩の石畳と、目地に生えた柔らかな苔のディテール。ファンタジー・歴史系3Dシーンや地面マテリアルに。",
+      "tags": [
+        "石畳",
+        "石材",
+        "苔",
+        "地面",
+        "ゲーム背景",
+        "stone",
+        "cobblestone",
+        "moss"
+      ],
+      "resolution": "1024×1024",
+      "width": 1024,
+      "height": 1024,
+      "seamless": true,
+      "license": "CC0 1.0",
+      "createdAt": "2026-12-09",
+      "palette": [
+        "#7c7870",
+        "#514b3e",
+        "#6c675d",
+        "#837e76",
+        "#89857d"
+      ],
+      "files": {
+        "thumb": "assets/thumbs/mossy-cobblestone.webp",
+        "albedo": "assets/textures/mossy-cobblestone.png",
+        "normal": "assets/maps/mossy-cobblestone_normal.png",
+        "roughness": "assets/maps/mossy-cobblestone_roughness.png"
+      },
+      "sizes": {
+        "albedo": "2.18 MB",
+        "albedoBytes": 2290805,
+        "normal": "2.61 MB",
+        "roughness": "565 KB",
+        "thumb": "88 KB"
+      }
+    },
+    {
+      "id": "brushed-titanium-panel",
+      "title": "ヘアラインチタンSFパネル",
+      "titleEn": "Brushed Anodized Titanium Panel",
+      "category": "金属・SF",
+      "categoryId": "metal",
+      "description": "微細なヘアライン加工と精密なパネルラインを持つダークガンメタル調のチタン外装。SF背景、メカ表面、UIのダークマテリアルに。",
+      "tags": [
+        "金属",
+        "チタン",
+        "SF",
+        "パネル",
+        "インダストリアル",
+        "metal",
+        "scifi",
+        "titanium"
+      ],
+      "resolution": "1024×1024",
+      "width": 1024,
+      "height": 1024,
+      "seamless": true,
+      "license": "CC0 1.0",
+      "createdAt": "2026-12-09",
+      "palette": [
+        "#323233",
+        "#2e2e2d",
+        "#393a39",
+        "#363736",
+        "#3b3c3c"
+      ],
+      "files": {
+        "thumb": "assets/thumbs/brushed-titanium-panel.webp",
+        "albedo": "assets/textures/brushed-titanium-panel.png",
+        "normal": "assets/maps/brushed-titanium-panel_normal.png",
+        "roughness": "assets/maps/brushed-titanium-panel_roughness.png"
+      },
+      "sizes": {
+        "albedo": "902 KB",
+        "albedoBytes": 923779,
+        "normal": "1.30 MB",
+        "roughness": "235 KB",
+        "thumb": "5 KB"
+      }
+    },
+    {
+      "id": "architectural-terrazzo",
+      "title": "モダン建築テラゾー",
+      "titleEn": "Modern Architectural Terrazzo",
+      "category": "石材・建築",
+      "categoryId": "stone",
+      "description": "淡いグレーのセメント地にセージグリーン・テラコッタ・玄武岩チップを散りばめた現代的なテラゾー仕上げ。プロダクト背景や床材に。",
+      "tags": [
+        "テラゾー",
+        "コンクリート",
+        "建築",
+        "モダン",
+        "石材",
+        "terrazzo",
+        "concrete"
+      ],
+      "resolution": "1024×1024",
+      "width": 1024,
+      "height": 1024,
+      "seamless": true,
+      "license": "CC0 1.0",
+      "createdAt": "2026-12-09",
+      "palette": [
+        "#c3beb3",
+        "#c5c0b5",
+        "#bdb8ac",
+        "#999386",
+        "#cec7b9"
+      ],
+      "files": {
+        "thumb": "assets/thumbs/architectural-terrazzo.webp",
+        "albedo": "assets/textures/architectural-terrazzo.png",
+        "normal": "assets/maps/architectural-terrazzo_normal.png",
+        "roughness": "assets/maps/architectural-terrazzo_roughness.png"
+      },
+      "sizes": {
+        "albedo": "1.88 MB",
+        "albedoBytes": 1969791,
+        "normal": "2.13 MB",
+        "roughness": "500 KB",
+        "thumb": "68 KB"
+      }
+    },
+    {
+      "id": "raw-oatmeal-linen",
+      "title": "生成りリネン平織りクロス",
+      "titleEn": "Raw Woven Oatmeal Linen",
+      "category": "布・ファブリック",
+      "categoryId": "fabric",
+      "description": "無漂白オートミールカラーの自然な経糸・緯糸の織り目を高精細に再現。インテリアファブリックやナチュラル系Web背景に。",
+      "tags": [
+        "布",
+        "リネン",
+        "ファブリック",
+        "生成り",
+        "ナチュラル",
+        "linen",
+        "fabric",
+        "cloth"
+      ],
+      "resolution": "1024×1024",
+      "width": 1024,
+      "height": 1024,
+      "seamless": true,
+      "license": "CC0 1.0",
+      "createdAt": "2026-12-09",
+      "palette": [
+        "#d4c9b9",
+        "#d1c5b5",
+        "#d2c7b7",
+        "#d2c6b6",
+        "#cfc2b2"
+      ],
+      "files": {
+        "thumb": "assets/thumbs/raw-oatmeal-linen.webp",
+        "albedo": "assets/textures/raw-oatmeal-linen.png",
+        "normal": "assets/maps/raw-oatmeal-linen_normal.png",
+        "roughness": "assets/maps/raw-oatmeal-linen_roughness.png"
+      },
+      "sizes": {
+        "albedo": "2.34 MB",
+        "albedoBytes": 2452863,
+        "normal": "2.66 MB",
+        "roughness": "613 KB",
+        "thumb": "63 KB"
+      }
+    },
+    {
+      "id": "handcrafted-washi-paper",
+      "title": "手漉き楮（こうぞ）和紙",
+      "titleEn": "Handcrafted Kozo Washi Paper",
+      "category": "紙・グラフィック",
+      "categoryId": "paper",
+      "description": "温かなアイボリーの地色に有機的な楮の繊維が絡み合う伝統的な手漉き和紙。和風デザイン・イラストの紙質オーバーレイ・Web背景に。",
+      "tags": [
+        "紙",
+        "和紙",
+        "楮",
+        "グラフィック",
+        "背景",
+        "paper",
+        "washi",
+        "japanese"
+      ],
+      "resolution": "1024×1024",
+      "width": 1024,
+      "height": 1024,
+      "seamless": true,
+      "license": "CC0 1.0",
+      "createdAt": "2026-12-09",
+      "palette": [
+        "#ece6d6",
+        "#eae4d3",
+        "#ede7d8",
+        "#efe9da",
+        "#e8e1cf"
+      ],
+      "files": {
+        "thumb": "assets/thumbs/handcrafted-washi-paper.webp",
+        "albedo": "assets/textures/handcrafted-washi-paper.png",
+        "normal": "assets/maps/handcrafted-washi-paper_normal.png",
+        "roughness": "assets/maps/handcrafted-washi-paper_roughness.png"
+      },
+      "sizes": {
+        "albedo": "1.46 MB",
+        "albedoBytes": 1533121,
+        "normal": "1.82 MB",
+        "roughness": "392 KB",
+        "thumb": "32 KB"
+      }
+    }
+  ]
+}
