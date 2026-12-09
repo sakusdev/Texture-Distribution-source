@@ -640,7 +640,13 @@ def _process_single(args_tuple: tuple[Path, dict, str, int, int]) -> dict:
     }
 
 
-def build(size_arg: str = "auto", thumb_size: int = 512, sphere_size: int = 440, workers: int = 0) -> None:
+def build(
+    size_arg: str = "auto",
+    thumb_size: int = 512,
+    sphere_size: int = 440,
+    workers: int = 0,
+    only: str = "",
+) -> None:
     TEX_DIR.mkdir(parents=True, exist_ok=True)
     THUMB_DIR.mkdir(parents=True, exist_ok=True)
     MAPS_DIR.mkdir(parents=True, exist_ok=True)
@@ -652,6 +658,13 @@ def build(size_arg: str = "auto", thumb_size: int = 512, sphere_size: int = 440,
         for item in meta_list:
             meta_map[item["id"]] = item
 
+    existing_map: dict[str, dict] = {}
+    if only and OUT_JSON.exists():
+        for item in json.loads(OUT_JSON.read_text(encoding="utf-8")).get("textures", []):
+            existing_map[item["id"]] = item
+
+    only_set = {s.strip() for s in only.split(",") if s.strip()} if only else None
+
     raw_files = sorted(
         [
             p
@@ -659,6 +672,7 @@ def build(size_arg: str = "auto", thumb_size: int = 512, sphere_size: int = 440,
             if p.is_file()
             and p.suffix.lower() in IMAGE_EXTS
             and not any(p.stem.endswith(suf) for suf in AUX_SUFFIXES)
+            and (only_set is None or p.stem in only_set)
         ],
         key=lambda p: p.name,
     )
@@ -668,9 +682,16 @@ def build(size_arg: str = "auto", thumb_size: int = 512, sphere_size: int = 440,
 
     if max_workers > 1 and len(jobs) > 1:
         with ProcessPoolExecutor(max_workers=max_workers) as pool:
-            entries = list(pool.map(_process_single, jobs))
+            updated_entries = list(pool.map(_process_single, jobs))
     else:
-        entries = [_process_single(j) for j in jobs]
+        updated_entries = [_process_single(j) for j in jobs]
+
+    if only_set is not None:
+        for e in updated_entries:
+            existing_map[e["id"]] = e
+        entries = list(existing_map.values())
+    else:
+        entries = updated_entries
 
     order = {k: i for i, k in enumerate(meta_map.keys())}
     entries.sort(key=lambda e: (order.get(e["id"], 999), e["id"]))
@@ -690,5 +711,6 @@ if __name__ == "__main__":
     parser.add_argument("--size", default="auto", help="Output resolution: auto, 1024, 2048, or 4096 (default: auto)")
     parser.add_argument("--thumb-size", type=int, default=512, help="Flat WebP thumbnail resolution")
     parser.add_argument("--sphere-size", type=int, default=440, help="3D Sphere WebP resolution")
+    parser.add_argument("--only", default="", help="Comma-separated texture IDs to rebuild selectively")
     args = parser.parse_args()
-    build(size_arg=args.size, thumb_size=args.thumb_size, sphere_size=args.sphere_size)
+    build(size_arg=args.size, thumb_size=args.thumb_size, sphere_size=args.sphere_size, only=args.only)
