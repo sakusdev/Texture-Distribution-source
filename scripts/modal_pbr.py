@@ -40,8 +40,8 @@ hf_volume = modal.Volume.from_name("tex54k-marigold-cache", create_if_missing=Tr
 image = (
     modal.Image.debian_slim(python_version="3.11")
     .pip_install(
-        "torch==2.5.1",
-        "torchvision==0.20.1",
+        "torch>=2.6.0",
+        "torchvision>=0.21.0",
         "diffusers>=0.32.0",
         "transformers>=4.47.0",
         "accelerate>=1.2.0",
@@ -60,37 +60,34 @@ image = (
 
 def _integrate_normals_fft(nx: "np.ndarray", ny: "np.ndarray", nz: "np.ndarray") -> "np.ndarray":
     """
-    周期境界 2D FFT (Frankot-Chellappa 法) により、OpenGL 法線マップから
-    継ぎ目なしの Height (Displacement) フィールド [0, 1] を数学的に復元する。
+    高域通過正則化付き・周期境界 2D FFT (Regularized Frankot-Chellappa 法) により、
+    OpenGL 法線マップから低周波ムラのない継ぎ目なし Height (Displacement) [0, 1] を復元する。
     """
     import numpy as np
 
     h, w = nx.shape
     nz_safe = np.maximum(nz, 0.22)
-    # OpenGL normal: +X right, +Y up -> image row index y increases downward, so dz/dy = +ny/nz
     gx = -nx / nz_safe
     gy = ny / nz_safe
 
-    # Remove tiny DC slope offset so periodic integration has zero wrap step
     gx = gx - np.mean(gx)
     gy = gy - np.mean(gy)
 
     wx = 2.0 * np.pi * np.fft.fftfreq(w)[None, :]
     wy = 2.0 * np.pi * np.fft.fftfreq(h)[:, None]
-    denom = wx * wx + wy * wy
-    denom[0, 0] = 1.0
+    r2 = wx * wx + wy * wy
+    # Tikhonov high-pass cutoff (~w/22 px wavelength) prevents low-freq normal drift pillowing
+    lam = (2.0 * np.pi / max(32.0, w / 22.0)) ** 2
 
     Gx = np.fft.fft2(gx)
     Gy = np.fft.fft2(gy)
-    Z = (-1j * wx * Gx - 1j * wy * Gy) / denom
+    Z = (-1j * wx * Gx - 1j * wy * Gy) / (r2 + lam)
     Z[0, 0] = 0.0
 
     height = np.real(np.fft.ifft2(Z)).astype(np.float32)
-    lo, hi = np.percentile(height, [0.8, 99.2])
-    if hi - lo > 1e-5:
-        height = (height - lo) / (hi - lo)
-    else:
-        height = np.full_like(height, 0.5)
+    med = float(np.median(height))
+    scale = float(np.percentile(np.abs(height - med), 99.0)) + 1e-5
+    height = 0.55 + 0.43 * (height - med) / scale
     return np.clip(height, 0.0, 1.0)
 
 
@@ -130,8 +127,8 @@ class MarigoldPBR:
         tex_id: str,
         image_bytes: bytes,
         steps: int = 4,
-        ensemble: int = 2,
-        always_metallic: bool = False,
+        ensemble: int = 3,
+        save_metallic: bool = False,
     ) -> dict[str, bytes]:
         """
         シームレステクスチャ1枚から以下を推論して PNG バイナリ辞書で返す:
@@ -238,9 +235,7 @@ class MarigoldPBR:
             "roughness": to_png_bytes(rough_img),
         }
 
-        # Include metallic map only if meaningful metallic surface detected (or explicitly requested)
-        metal_p95 = float(np.percentile(np.asarray(metal_img, dtype=np.float32) / 255.0, 95))
-        if always_metallic or metal_p95 >= 0.14:
+        if save_metallic:
             result["metallic"] = to_png_bytes(metal_img)
 
         return result
@@ -251,13 +246,23 @@ def main(
     raw_dir: str = "raw_textures",
     force: bool = False,
     steps: int = 4,
-    ensemble: int = 2,
+    ensemble: int = 3,
     always_metallic: bool = False,
     only: str = "",
 ):
+    import json
+
     raw_path = Path(raw_dir).resolve()
     if not raw_path.exists():
         raise SystemExit(f"Directory not found: {raw_path}")
+
+    # Read catalog_meta.json to know which materials are true metals (avoid false metallic on concrete/stone)
+    meta_file = raw_path.parent / "data" / "catalog_meta.json"
+    metal_ids: set[str] = set()
+    if meta_file.exists():
+        for item in json.loads(meta_file.read_text(encoding="utf-8")):
+            if item.get("categoryId") == "metal" and item.get("id") != "woven-carbon-fiber":
+                metal_ids.add(item["id"])
 
     candidates = sorted(
         [
@@ -274,7 +279,7 @@ def main(
         targets = {s.strip() for s in only.split(",") if s.strip()}
         candidates = [p for p in candidates if p.stem in targets]
 
-    jobs: list[tuple[str, bytes]] = []
+    jobs: list[tuple[str, bytes, bool]] = []
     for p in candidates:
         tex_id = p.stem
         already = (
@@ -285,29 +290,34 @@ def main(
         if already and not force:
             print(f"[skip] {tex_id} (already has neural PBR maps; use --force to regenerate)")
             continue
-        jobs.append((tex_id, p.read_bytes()))
+        is_metal = always_metallic or (tex_id in metal_ids)
+        jobs.append((tex_id, p.read_bytes(), is_metal))
 
     if not jobs:
         print("No textures to process.")
         return
 
-    print(f"Dispatching {len(jobs)} texture(s) in parallel to Modal L4 GPUs (Marigold v1.1)...")
+    print(f"Dispatching {len(jobs)} texture(s) in parallel to Modal L4 GPUs (Marigold v1.1, ensemble={ensemble})...")
     worker = MarigoldPBR()
 
     ids = [j[0] for j in jobs]
     payloads = [j[1] for j in jobs]
     step_list = [steps] * len(jobs)
     ens_list = [ensemble] * len(jobs)
-    metal_list = [always_metallic] * len(jobs)
+    metal_list = [j[2] for j in jobs]
 
     for res in worker.estimate_one.map(ids, payloads, step_list, ens_list, metal_list):
         tex_id = res["id"].decode("utf-8")
+        # Remove stale metallic map if this material is not metallic
+        stale_metal = raw_path / f"{tex_id}_metallic.png"
+        if "metallic" not in res and stale_metal.exists():
+            stale_metal.unlink()
         saved = []
         for map_key in ("normal", "height", "roughness", "metallic"):
             if map_key in res:
                 out_file = raw_path / f"{tex_id}_{map_key}.png"
                 out_file.write_bytes(res[map_key])
                 saved.append(map_key)
-        print(f"  ✓ {tex_id}: saved {', '.join(saved)}")
+        print(f"  ✓ {tex_id}: saved {', '.join(saved)}", flush=True)
 
     print("\nDone! Next step: run `python3 scripts/build_catalog.py` to build spheres, AO, and textures.json.")

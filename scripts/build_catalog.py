@@ -24,8 +24,10 @@ raw_textures/ 内の素材から高精度な PBR マップ一式と 3D スフィ
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 import json
 import math
+import os
 from datetime import date
 from pathlib import Path
 
@@ -177,7 +179,10 @@ def make_seamless(arr: np.ndarray, mode: str = "auto") -> np.ndarray:
             half = w // 2
             shifted = np.roll(work, half, axis=1)
             bw = max(24, int(w * 0.12))
-            x0, x1 = half - bw // 2, half + bw // 2
+            if bw % 2 == 1:
+                bw += 1
+            x0 = half - bw // 2
+            x1 = x0 + bw
             t = np.linspace(0, math.pi, bw, dtype=np.float32)
             alpha = (np.sin(t) ** 2)[None, :, None]
             res = shifted.copy()
@@ -459,7 +464,183 @@ def human_size(path: Path) -> str:
     return f"{b / (1024 * 1024):.2f} MB"
 
 
-def build(size_arg: str = "auto", thumb_size: int = 512, sphere_size: int = 440) -> None:
+def _process_single(args_tuple: tuple[Path, dict, str, int, int]) -> dict:
+    raw_path, meta, size_arg, thumb_size, sphere_size = args_tuple
+    tex_id = raw_path.stem
+
+    img = Image.open(raw_path).convert("RGB")
+    size = pick_output_size(img, size_arg)
+    res_tier = "4K" if size >= 4096 else ("2K" if size >= 2048 else "1K")
+
+    aux_height = find_aux_map(tex_id, ("_height", "_displacement"))
+    aux_rough = find_aux_map(tex_id, ("_roughness",))
+    aux_metal = find_aux_map(tex_id, ("_metallic",))
+    aux_normal = find_aux_map(tex_id, ("_normal",))
+    aux_ao = find_aux_map(tex_id, ("_ao",))
+
+    hq_sources = [k for k, p in [("height", aux_height), ("roughness", aux_rough), ("metallic", aux_metal)] if p]
+    tag_str = f" [HQ maps: {','.join(hq_sources)}]" if hq_sources else ""
+    print(f"Processing: {tex_id} ({res_tier}){tag_str} ...", flush=True)
+
+    sq = center_square_resize(img, size)
+    arr = np.asarray(sq, dtype=np.float32)
+
+    seamless_mode = "preserve" if hq_sources else meta.get("seamlessMode", "auto")
+    processed_arr = make_seamless(arr, mode=seamless_mode)
+    albedo_img = Image.fromarray(np.clip(processed_arr, 0, 255).astype(np.uint8), mode="RGB")
+
+    # 1. Albedo PNG + Flat WebP thumb
+    albedo_path = TEX_DIR / f"{tex_id}.png"
+    albedo_img.save(albedo_path, format="PNG", compress_level=6)
+
+    thumb_img = albedo_img.resize((thumb_size, thumb_size), Image.Resampling.LANCZOS)
+    thumb_path = THUMB_DIR / f"{tex_id}.webp"
+    thumb_img.save(thumb_path, format="WEBP", quality=86, method=6)
+
+    # 2. Height / Displacement Map
+    if aux_height:
+        h_img_raw = center_square_resize(Image.open(aux_height).convert("L"), size)
+        height = np.asarray(h_img_raw, dtype=np.float32) / 255.0
+    else:
+        flat_suppress = float(meta.get("flatColorSuppress", 0.55 if meta.get("categoryId") in {"concrete", "stone"} else 0.15))
+        height = estimate_height_from_albedo(processed_arr, flat_color_suppress=flat_suppress)
+
+    disp_img = Image.fromarray(np.clip(height * 255.0, 0, 255).astype(np.uint8), mode="L")
+    disp_path = MAPS_DIR / f"{tex_id}_displacement.png"
+    disp_img.save(disp_path, format="PNG", compress_level=6)
+
+    # 3. Normal Map (OpenGL) — blend Marigold neural macro/mid normals with subtle 2K micro-grain when aux_normal exists
+    if aux_normal:
+        n_base = np.asarray(center_square_resize(Image.open(aux_normal).convert("RGB"), size), dtype=np.float32) / 255.0 * 2.0 - 1.0
+        # Add subtle high-frequency 2K micro-detail via RNM-like tangent addition so 2K textures stay razor sharp
+        lum = (0.299 * processed_arr[:, :, 0] + 0.587 * processed_arr[:, :, 1] + 0.114 * processed_arr[:, :, 2]) / 255.0
+        micro_h = lum - wrap_gaussian_blur(lum, radius=max(1.2, size / 700.0))
+        micro_n = np.asarray(generate_normal_from_height(0.5 + micro_h * 1.4, strength=0.65), dtype=np.float32) / 255.0 * 2.0 - 1.0
+        nx = n_base[:, :, 0] + micro_n[:, :, 0] * 0.45
+        ny = n_base[:, :, 1] + micro_n[:, :, 1] * 0.45
+        nz = np.maximum(0.15, n_base[:, :, 2])
+        inv_l = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-8)
+        n_rgb = np.stack([(nx * inv_l * 0.5 + 0.5) * 255.0, (ny * inv_l * 0.5 + 0.5) * 255.0, (nz * inv_l * 0.5 + 0.5) * 255.0], axis=-1)
+        normal_img = Image.fromarray(np.clip(n_rgb, 0, 255).astype(np.uint8), mode="RGB")
+    else:
+        normal_strength = float(meta.get("normalStrength", 2.4))
+        normal_img = generate_normal_from_height(height, strength=normal_strength)
+    normal_path = MAPS_DIR / f"{tex_id}_normal.png"
+    normal_img.save(normal_path, format="PNG", compress_level=6)
+
+    # 4. Ambient Occlusion Map
+    if aux_ao:
+        ao_img = center_square_resize(Image.open(aux_ao).convert("L"), size)
+    else:
+        ao_strength = float(meta.get("aoStrength", 1.15))
+        ao_img = generate_ao_from_height(height, strength=ao_strength)
+    ao_path = MAPS_DIR / f"{tex_id}_ao.png"
+    ao_img.save(ao_path, format="PNG", compress_level=6)
+
+    # 5. Roughness Map — anchor Marigold IID relative spatial roughness to physical baseRoughness
+    base_roughness = float(meta.get("baseRoughness", 0.65))
+    if aux_rough:
+        r_raw = np.asarray(center_square_resize(Image.open(aux_rough).convert("L"), size), dtype=np.float32) / 255.0
+        r_med = float(np.median(r_raw))
+        r_std = float(np.std(r_raw)) + 1e-4
+        # Preserve Marigold's material-aware relative roughness contrast, anchored to physical PBR range
+        r_rel = (r_raw - r_med) / max(r_std, 0.04) * 0.075
+        crevice = np.clip(0.52 - height, 0.0, 0.52) * 0.28
+        r_cal = np.clip(base_roughness + r_rel + crevice, 0.08, 0.96)
+        rough_img = Image.fromarray((r_cal * 255.0).astype(np.uint8), mode="L")
+    else:
+        rough_img = generate_roughness_map(processed_arr, height, base_roughness=base_roughness)
+    rough_path = MAPS_DIR / f"{tex_id}_roughness.png"
+    rough_img.save(rough_path, format="PNG", compress_level=6)
+
+    # 6. Optional Metallic Map (calibrated for true metallic materials)
+    metal_img = None
+    metal_path = None
+    if aux_metal:
+        m_raw = np.asarray(center_square_resize(Image.open(aux_metal).convert("L"), size), dtype=np.float32) / 255.0
+        if tex_id in {"corroded-riveted-steel", "oxidized-verdigris-copper"}:
+            # Mixed oxidized/bare metal: stretch Marigold's relative variation so rust/patina is non-metallic & bare metal gleams
+            lo, hi = np.percentile(m_raw, [8.0, 92.0])
+            m_cal = np.clip((m_raw - lo) / max(hi - lo, 0.06), 0.0, 1.0) * 0.88 + 0.05
+        else:
+            # Clean metallic sheets (brass, titanium, aluminum, galvanized steel): high metallic with subtle seam/wear drop
+            m_med = float(np.median(m_raw))
+            m_cal = np.clip(0.88 + (m_raw - m_med) * 1.6 - np.clip(0.45 - height, 0.0, 0.45) * 0.55, 0.25, 0.98)
+        metal_img = Image.fromarray((m_cal * 255.0).astype(np.uint8), mode="L")
+        metal_path = MAPS_DIR / f"{tex_id}_metallic.png"
+        metal_img.save(metal_path, format="PNG", compress_level=6)
+
+    # 7. Studio 3D PBR Sphere render
+    sphere_img = render_pbr_sphere(
+        albedo_img,
+        normal_img,
+        rough_img,
+        ao_img,
+        metallic_img=metal_img,
+        out_size=sphere_size,
+        repeat=float(meta.get("sphereRepeat", 1.55)),
+        normal_boost=float(meta.get("sphereNormalBoost", 1.35)),
+    )
+    sphere_path = SPHERE_DIR / f"{tex_id}.webp"
+    sphere_img.save(sphere_path, format="WEBP", quality=90, method=6)
+
+    palette = extract_palette(albedo_img, n_colors=5)
+
+    included_maps = ["albedo", "normal", "roughness", "displacement", "ao"]
+    files_dict = {
+        "thumb": f"assets/thumbs/{tex_id}.webp",
+        "sphere": f"assets/spheres/{tex_id}.webp",
+        "albedo": f"assets/textures/{tex_id}.png",
+        "normal": f"assets/maps/{tex_id}_normal.png",
+        "roughness": f"assets/maps/{tex_id}_roughness.png",
+        "displacement": f"assets/maps/{tex_id}_displacement.png",
+        "ao": f"assets/maps/{tex_id}_ao.png",
+    }
+    sizes_dict = {
+        "albedo": human_size(albedo_path),
+        "albedoBytes": albedo_path.stat().st_size,
+        "normal": human_size(normal_path),
+        "roughness": human_size(rough_path),
+        "displacement": human_size(disp_path),
+        "ao": human_size(ao_path),
+        "thumb": human_size(thumb_path),
+        "sphere": human_size(sphere_path),
+    }
+
+    if metal_path is not None:
+        included_maps.append("metallic")
+        files_dict["metallic"] = f"assets/maps/{tex_id}_metallic.png"
+        sizes_dict["metallic"] = human_size(metal_path)
+
+    return {
+        "id": tex_id,
+        "title": meta.get("title", tex_id.replace("-", " ").title()),
+        "titleEn": meta.get("titleEn", tex_id.replace("-", " ").title()),
+        "category": meta.get("category", "その他"),
+        "categoryEn": meta.get("categoryEn", "Other"),
+        "categoryId": meta.get("categoryId", "other"),
+        "description": meta.get("description", "AI生成およびシームレス処理を施した高精細PBRテクスチャ素材。"),
+        "descriptionEn": meta.get(
+            "descriptionEn",
+            "High-detail seamless PBR texture generated with AI and procedural map synthesis.",
+        ),
+        "tags": meta.get("tags", [tex_id]),
+        "resolution": f"{size}×{size}",
+        "resolutionTier": res_tier,
+        "width": size,
+        "height": size,
+        "maps": included_maps,
+        "hqMultiPass": bool(hq_sources),
+        "seamless": True,
+        "license": "CC BY 4.0",
+        "createdAt": meta.get("createdAt", date.today().isoformat()),
+        "palette": palette,
+        "files": files_dict,
+        "sizes": sizes_dict,
+    }
+
+
+def build(size_arg: str = "auto", thumb_size: int = 512, sphere_size: int = 440, workers: int = 0) -> None:
     TEX_DIR.mkdir(parents=True, exist_ok=True)
     THUMB_DIR.mkdir(parents=True, exist_ok=True)
     MAPS_DIR.mkdir(parents=True, exist_ok=True)
@@ -471,7 +652,6 @@ def build(size_arg: str = "auto", thumb_size: int = 512, sphere_size: int = 440)
         for item in meta_list:
             meta_map[item["id"]] = item
 
-    # Select only base Albedo raw images (ignore auxiliary *_height, *_roughness, *_metallic, etc.)
     raw_files = sorted(
         [
             p
@@ -483,158 +663,14 @@ def build(size_arg: str = "auto", thumb_size: int = 512, sphere_size: int = 440)
         key=lambda p: p.name,
     )
 
-    entries = []
-    for raw_path in raw_files:
-        tex_id = raw_path.stem
-        meta = meta_map.get(tex_id, {})
+    jobs = [(p, meta_map.get(p.stem, {}), size_arg, thumb_size, sphere_size) for p in raw_files]
+    max_workers = workers if workers > 0 else max(1, min(os.cpu_count() or 2, 4))
 
-        img = Image.open(raw_path).convert("RGB")
-        size = pick_output_size(img, size_arg)
-        res_tier = "4K" if size >= 4096 else ("2K" if size >= 2048 else "1K")
-
-        # Detect optional dedicated HQ multi-pass maps from Nano Banana 4
-        aux_height = find_aux_map(tex_id, ("_height", "_displacement"))
-        aux_rough = find_aux_map(tex_id, ("_roughness",))
-        aux_metal = find_aux_map(tex_id, ("_metallic",))
-        aux_normal = find_aux_map(tex_id, ("_normal",))
-        aux_ao = find_aux_map(tex_id, ("_ao",))
-
-        hq_sources = [k for k, p in [("height", aux_height), ("roughness", aux_rough), ("metallic", aux_metal)] if p]
-        tag_str = f" [HQ maps: {','.join(hq_sources)}]" if hq_sources else ""
-        print(f"Processing: {tex_id} ({res_tier}){tag_str} ...")
-
-        sq = center_square_resize(img, size)
-        arr = np.asarray(sq, dtype=np.float32)
-
-        # Keep native pixels intact when dedicated auxiliary maps exist so pixel alignment stays 100% locked
-        seamless_mode = "preserve" if hq_sources else meta.get("seamlessMode", "auto")
-        processed_arr = make_seamless(arr, mode=seamless_mode)
-        albedo_img = Image.fromarray(np.clip(processed_arr, 0, 255).astype(np.uint8), mode="RGB")
-
-        # 1. Albedo PNG + Flat WebP thumb
-        albedo_path = TEX_DIR / f"{tex_id}.png"
-        albedo_img.save(albedo_path, format="PNG", optimize=True)
-
-        thumb_img = albedo_img.resize((thumb_size, thumb_size), Image.Resampling.LANCZOS)
-        thumb_path = THUMB_DIR / f"{tex_id}.webp"
-        thumb_img.save(thumb_path, format="WEBP", quality=86, method=6)
-
-        # 2. Height / Displacement Map (Dedicated AI Height if present, else improved multi-scale estimator)
-        if aux_height:
-            h_img_raw = center_square_resize(Image.open(aux_height).convert("L"), size)
-            height = np.asarray(h_img_raw, dtype=np.float32) / 255.0
-        else:
-            flat_suppress = float(meta.get("flatColorSuppress", 0.55 if meta.get("categoryId") in {"concrete", "stone"} else 0.15))
-            height = estimate_height_from_albedo(processed_arr, flat_color_suppress=flat_suppress)
-
-        disp_img = Image.fromarray(np.clip(height * 255.0, 0, 255).astype(np.uint8), mode="L")
-        disp_path = MAPS_DIR / f"{tex_id}_displacement.png"
-        disp_img.save(disp_path, format="PNG", optimize=True)
-
-        # 3. Normal Map (OpenGL — mathematically differentiated from Height via Scharr)
-        if aux_normal:
-            normal_img = center_square_resize(Image.open(aux_normal).convert("RGB"), size)
-        else:
-            normal_strength = float(meta.get("normalStrength", 2.4))
-            normal_img = generate_normal_from_height(height, strength=normal_strength)
-        normal_path = MAPS_DIR / f"{tex_id}_normal.png"
-        normal_img.save(normal_path, format="PNG", optimize=True)
-
-        # 4. Ambient Occlusion Map (physically derived from Height via multi-radius cavity occlusion)
-        if aux_ao:
-            ao_img = center_square_resize(Image.open(aux_ao).convert("L"), size)
-        else:
-            ao_strength = float(meta.get("aoStrength", 1.15))
-            ao_img = generate_ao_from_height(height, strength=ao_strength)
-        ao_path = MAPS_DIR / f"{tex_id}_ao.png"
-        ao_img.save(ao_path, format="PNG", optimize=True)
-
-        # 5. Roughness Map (Dedicated AI Roughness if present, else calibrated surface estimator)
-        if aux_rough:
-            rough_img = center_square_resize(Image.open(aux_rough).convert("L"), size)
-        else:
-            base_roughness = float(meta.get("baseRoughness", 0.65))
-            rough_img = generate_roughness_map(processed_arr, height, base_roughness=base_roughness)
-        rough_path = MAPS_DIR / f"{tex_id}_roughness.png"
-        rough_img.save(rough_path, format="PNG", optimize=True)
-
-        # 6. Optional Metallic Map
-        metal_img = None
-        metal_path = None
-        if aux_metal:
-            metal_img = center_square_resize(Image.open(aux_metal).convert("L"), size)
-            metal_path = MAPS_DIR / f"{tex_id}_metallic.png"
-            metal_img.save(metal_path, format="PNG", optimize=True)
-
-        # 7. Studio 3D PBR Sphere render
-        sphere_img = render_pbr_sphere(
-            albedo_img,
-            normal_img,
-            rough_img,
-            ao_img,
-            metallic_img=metal_img,
-            out_size=sphere_size,
-            repeat=float(meta.get("sphereRepeat", 1.55)),
-            normal_boost=float(meta.get("sphereNormalBoost", 1.35)),
-        )
-        sphere_path = SPHERE_DIR / f"{tex_id}.webp"
-        sphere_img.save(sphere_path, format="WEBP", quality=90, method=6)
-
-        palette = extract_palette(albedo_img, n_colors=5)
-
-        included_maps = ["albedo", "normal", "roughness", "displacement", "ao"]
-        files_dict = {
-            "thumb": f"assets/thumbs/{tex_id}.webp",
-            "sphere": f"assets/spheres/{tex_id}.webp",
-            "albedo": f"assets/textures/{tex_id}.png",
-            "normal": f"assets/maps/{tex_id}_normal.png",
-            "roughness": f"assets/maps/{tex_id}_roughness.png",
-            "displacement": f"assets/maps/{tex_id}_displacement.png",
-            "ao": f"assets/maps/{tex_id}_ao.png",
-        }
-        sizes_dict = {
-            "albedo": human_size(albedo_path),
-            "albedoBytes": albedo_path.stat().st_size,
-            "normal": human_size(normal_path),
-            "roughness": human_size(rough_path),
-            "displacement": human_size(disp_path),
-            "ao": human_size(ao_path),
-            "thumb": human_size(thumb_path),
-            "sphere": human_size(sphere_path),
-        }
-
-        if metal_path is not None:
-            included_maps.append("metallic")
-            files_dict["metallic"] = f"assets/maps/{tex_id}_metallic.png"
-            sizes_dict["metallic"] = human_size(metal_path)
-
-        entry = {
-            "id": tex_id,
-            "title": meta.get("title", tex_id.replace("-", " ").title()),
-            "titleEn": meta.get("titleEn", tex_id.replace("-", " ").title()),
-            "category": meta.get("category", "その他"),
-            "categoryEn": meta.get("categoryEn", "Other"),
-            "categoryId": meta.get("categoryId", "other"),
-            "description": meta.get("description", "AI生成およびシームレス処理を施した高精細PBRテクスチャ素材。"),
-            "descriptionEn": meta.get(
-                "descriptionEn",
-                "High-detail seamless PBR texture generated with AI and procedural map synthesis.",
-            ),
-            "tags": meta.get("tags", [tex_id]),
-            "resolution": f"{size}×{size}",
-            "resolutionTier": res_tier,
-            "width": size,
-            "height": size,
-            "maps": included_maps,
-            "hqMultiPass": bool(hq_sources),
-            "seamless": True,
-            "license": "CC BY 4.0",
-            "createdAt": meta.get("createdAt", date.today().isoformat()),
-            "palette": palette,
-            "files": files_dict,
-            "sizes": sizes_dict,
-        }
-        entries.append(entry)
+    if max_workers > 1 and len(jobs) > 1:
+        with ProcessPoolExecutor(max_workers=max_workers) as pool:
+            entries = list(pool.map(_process_single, jobs))
+    else:
+        entries = [_process_single(j) for j in jobs]
 
     order = {k: i for i, k in enumerate(meta_map.keys())}
     entries.sort(key=lambda e: (order.get(e["id"], 999), e["id"]))
