@@ -256,12 +256,15 @@ def main(
     if not raw_path.exists():
         raise SystemExit(f"Directory not found: {raw_path}")
 
-    # Read catalog_meta.json to know which materials are true metals (avoid false metallic on concrete/stone)
+    # Read catalog_meta.json to know which materials are true metals (avoid false metallic on concrete/stone/composites)
     meta_file = raw_path.parent / "data" / "catalog_meta.json"
     metal_ids: set[str] = set()
     if meta_file.exists():
         for item in json.loads(meta_file.read_text(encoding="utf-8")):
-            if item.get("categoryId") == "metal" and item.get("id") != "woven-carbon-fiber":
+            if "isMetallic" in item:
+                if item["isMetallic"]:
+                    metal_ids.add(item["id"])
+            elif item.get("categoryId") == "metal" and item.get("id") != "woven-carbon-fiber":
                 metal_ids.add(item["id"])
 
     candidates = sorted(

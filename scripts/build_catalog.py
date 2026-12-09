@@ -558,8 +558,8 @@ def _process_single(args_tuple: tuple[Path, dict, str, int, int]) -> dict:
     metal_path = None
     if aux_metal:
         m_raw = np.asarray(center_square_resize(Image.open(aux_metal).convert("L"), size), dtype=np.float32) / 255.0
-        if tex_id in {"corroded-riveted-steel", "oxidized-verdigris-copper"}:
-            # Mixed oxidized/bare metal: stretch Marigold's relative variation so rust/patina is non-metallic & bare metal gleams
+        if meta.get("metallicStyle") == "mixed" or tex_id in {"corroded-riveted-steel", "oxidized-verdigris-copper"}:
+            # Mixed oxidized/painted/bare metal: stretch Marigold's relative variation so rust/paint is dielectric & bare metal gleams
             lo, hi = np.percentile(m_raw, [8.0, 92.0])
             m_cal = np.clip((m_raw - lo) / max(hi - lo, 0.06), 0.0, 1.0) * 0.88 + 0.05
         else:
