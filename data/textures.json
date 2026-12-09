@@ -1,7 +1,136 @@
 {
   "generatedAt": "2026-12-09",
-  "count": 36,
+  "count": 38,
   "textures": [
+    {
+      "id": "japanese-vinyl-wallpaper",
+      "title": "量産クロス（白・織物調ビニール壁紙）",
+      "titleEn": "Japanese White Vinyl Wallpaper",
+      "category": "紙・グラフィック",
+      "categoryEn": "Paper & Graphic",
+      "categoryId": "paper",
+      "description": "日本の住宅・マンション・オフィスで最も定番のオフホワイト織物調ビニールクロス（量産クロス）。繊細なエンボス凹凸を備え、現代的な室内3DやVRChatワールドの壁面にそのまま使えます。",
+      "descriptionEn": "Standard Japanese off-white matte embossed woven-fabric vinyl wallpaper (ryousan cloth) widely used in apartments, offices, and interior 3D scenes.",
+      "tags": [
+        "Wallpaper",
+        "Wall",
+        "White",
+        "Interior",
+        "Japanese",
+        "Paper",
+        "量産クロス",
+        "壁紙",
+        "クロス",
+        "白壁",
+        "室内"
+      ],
+      "resolution": "1024×1024",
+      "resolutionTier": "1K",
+      "width": 1024,
+      "height": 1024,
+      "maps": [
+        "albedo",
+        "normal",
+        "roughness",
+        "displacement",
+        "ao"
+      ],
+      "hqMultiPass": true,
+      "seamless": true,
+      "license": "CC BY 4.0",
+      "createdAt": "2026-12-09",
+      "palette": [
+        "#e9e6db",
+        "#eae7dc",
+        "#e9e7dc",
+        "#e8e6db",
+        "#e8e5da"
+      ],
+      "files": {
+        "thumb": "assets/thumbs/japanese-vinyl-wallpaper.webp",
+        "sphere": "assets/spheres/japanese-vinyl-wallpaper.webp",
+        "albedo": "assets/textures/japanese-vinyl-wallpaper.png",
+        "normal": "assets/maps/japanese-vinyl-wallpaper_normal.png",
+        "roughness": "assets/maps/japanese-vinyl-wallpaper_roughness.png",
+        "displacement": "assets/maps/japanese-vinyl-wallpaper_displacement.png",
+        "ao": "assets/maps/japanese-vinyl-wallpaper_ao.png"
+      },
+      "sizes": {
+        "albedo": "1.82 MB",
+        "albedoBytes": 1910176,
+        "normal": "1.13 MB",
+        "roughness": "248 KB",
+        "displacement": "548 KB",
+        "ao": "549 KB",
+        "thumb": "34 KB",
+        "sphere": "28 KB"
+      }
+    },
+    {
+      "id": "gyptone-ceiling-board",
+      "title": "ジプトーン（吸音石膏天井ボード）",
+      "titleEn": "Gyptone Acoustic Ceiling Board",
+      "category": "タイル・セラミック",
+      "categoryEn": "Tiles & Ceramic",
+      "categoryId": "tiles",
+      "description": "日本の学校・オフィス・商業施設の天井でお馴染みの化粧石膏ボード「ジプトーン」。トラバーチン調の虫食い吸音穴と端正な正方形目地を忠実に再現した建築・室内CG必携マテリアル。",
+      "descriptionEn": "Classic Japanese Gyptone acoustic gypsum ceiling tile featuring iconic travertine wormhole fissures, pinholes, and clean square bevel joints.",
+      "tags": [
+        "Ceiling",
+        "Gyptone",
+        "Tiles",
+        "Acoustic",
+        "Office",
+        "School",
+        "Japanese",
+        "ジプトーン",
+        "天井",
+        "石膏ボード",
+        "学校",
+        "オフィス"
+      ],
+      "resolution": "1024×1024",
+      "resolutionTier": "1K",
+      "width": 1024,
+      "height": 1024,
+      "maps": [
+        "albedo",
+        "normal",
+        "roughness",
+        "displacement",
+        "ao"
+      ],
+      "hqMultiPass": true,
+      "seamless": true,
+      "license": "CC BY 4.0",
+      "createdAt": "2026-12-09",
+      "palette": [
+        "#dbdbd9",
+        "#dededc",
+        "#e0e0de",
+        "#d4d4d1",
+        "#e2e2e0"
+      ],
+      "files": {
+        "thumb": "assets/thumbs/gyptone-ceiling-board.webp",
+        "sphere": "assets/spheres/gyptone-ceiling-board.webp",
+        "albedo": "assets/textures/gyptone-ceiling-board.png",
+        "normal": "assets/maps/gyptone-ceiling-board_normal.png",
+        "roughness": "assets/maps/gyptone-ceiling-board_roughness.png",
+        "displacement": "assets/maps/gyptone-ceiling-board_displacement.png",
+        "ao": "assets/maps/gyptone-ceiling-board_ao.png"
+      },
+      "sizes": {
+        "albedo": "1.66 MB",
+        "albedoBytes": 1738909,
+        "normal": "1.07 MB",
+        "roughness": "344 KB",
+        "displacement": "419 KB",
+        "ao": "464 KB",
+        "thumb": "60 KB",
+        "sphere": "38 KB"
+      }
+    },
     {
       "id": "weathered-concrete-wall",
       "title": "打ち放しコンクリート壁",
